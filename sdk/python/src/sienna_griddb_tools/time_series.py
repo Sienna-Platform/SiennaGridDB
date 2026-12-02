@@ -98,7 +98,7 @@ def derived_sources(rows):
 
 
 def _is_reference(key):
-    return key in ("association_id", "fuel_cost_time_series") or key.endswith(
+    return key in ("association_id", "energy_input_cost_time_series") or key.endswith(
         "_association_id"
     )
 

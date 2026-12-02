@@ -140,7 +140,7 @@ function derived_sources(rows)
 end
 
 function is_reference(key::AbstractString)
-    return key in ("association_id", "fuel_cost_time_series") ||
+    return key in ("association_id", "energy_input_cost_time_series") ||
            endswith(key, "_association_id")
 end
 

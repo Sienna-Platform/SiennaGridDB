@@ -134,7 +134,7 @@ def fuel_cost_series(doc):
     gen = thermal(doc)
     cost = gen["operation_cost"]["variable_operation_cost"]
     cost.update(
-        {"variable_cost_type": "FUEL", "fuel_cost": None, "fuel_cost_time_series": 8}
+        {"variable_cost_type": "ENERGY_INPUT", "energy_input_cost": None, "energy_input_cost_time_series": 8}
     )
     derived = series(
         gen,
@@ -144,8 +144,8 @@ def fuel_cost_series(doc):
         interval="PT24H",
         count=1,
     )
-    doc["time_series_associations"] = [series(gen, 7, name="fuel_cost"), derived]
-    derived["name"] = "fuel_cost"
+    doc["time_series_associations"] = [series(gen, 7, name="energy_input_cost"), derived]
+    derived["name"] = "energy_input_cost"
     doc.pop("ext")
     return gen
 
@@ -167,10 +167,10 @@ def test_a_reference_to_a_derived_series_points_at_its_source(conn):
     stored = conn.execute(
         "SELECT operation_cost FROM thermal_generators WHERE id = ?", (gen["id"],)
     ).fetchone()[0]
-    assert '"fuel_cost_time_series":7' in stored.replace(" ", "")
+    assert '"energy_input_cost_time_series":7' in stored.replace(" ", "")
     assert conn.execute("SELECT * FROM dangling_time_series_references").fetchall() == []
     # The caller's document is left as it was.
-    assert gen["operation_cost"]["variable_operation_cost"]["fuel_cost_time_series"] == 8
+    assert gen["operation_cost"]["variable_operation_cost"]["energy_input_cost_time_series"] == 8
 
 
 def test_a_reference_no_stored_series_has_is_reported_and_strict_raises(conn):
@@ -181,7 +181,7 @@ def test_a_reference_no_stored_series_has_is_reported_and_strict_raises(conn):
     report = griddb.insert_document(conn, doc)
     assert report.unsupported["dangling_time_series_references"] == 1
     assert conn.execute("SELECT association_id FROM dangling_time_series_references").fetchall() == [(8,)]
-    first = f"first: entity {gen['id']} fuel_cost_time_series=8"
+    first = f"first: entity {gen['id']} energy_input_cost_time_series=8"
     with pytest.raises(griddb.InsertError, match=first):
         griddb.insert_document(conn, doc, strict=True)
 
@@ -190,12 +190,12 @@ def test_remap_references_copies_only_what_changes():
     from sienna_griddb_tools.time_series import remap_references
 
     untouched = {"curve": [1, 2], "association_id": 3}
-    node = {"a": untouched, "b": [{"fuel_cost_time_series": 8}], "c": 8}
+    node = {"a": untouched, "b": [{"energy_input_cost_time_series": 8}], "c": 8}
     remap = {8: 7}.get
     out = remap_references(node, lambda ref: remap(ref, ref))
-    assert out == {"a": untouched, "b": [{"fuel_cost_time_series": 7}], "c": 8}
+    assert out == {"a": untouched, "b": [{"energy_input_cost_time_series": 7}], "c": 8}
     assert out["a"] is untouched
-    assert node["b"][0]["fuel_cost_time_series"] == 8
+    assert node["b"][0]["energy_input_cost_time_series"] == 8
     assert remap_references(untouched, lambda ref: remap(ref, ref)) is untouched
     assert remap_references(node, None) is node
 
@@ -298,7 +298,7 @@ def test_a_second_store_minting_the_same_ids_lands_past_the_first(conn, tmp_path
     rows = [{**r, "name": r["name"] + "_2"} for r in doc["time_series_associations"]]
     second = {
         "components": {},
-        "supplemental_attributes": [{"id": 9200, "name": "p", "fuel_cost_time_series": 2}],
+        "supplemental_attributes": [{"id": 9200, "name": "p", "energy_input_cost_time_series": 2}],
         "supplemental_attribute_associations": [
             {
                 "component_id": gen["id"],
@@ -319,7 +319,7 @@ def test_a_second_store_minting_the_same_ids_lands_past_the_first(conn, tmp_path
     ).fetchall()
     assert values == [(2, 1, 3), (3, 1, 3), (5, 2, 3), (6, 2, 3)]
     plant = conn.execute("SELECT value FROM plants WHERE id = 9200").fetchone()[0]
-    assert json.loads(plant)["fuel_cost_time_series"] == 5
+    assert json.loads(plant)["energy_input_cost_time_series"] == 5
     assert conn.execute("SELECT count(*) FROM orphaned_time_series").fetchone()[0] == 0
 
 
@@ -392,7 +392,7 @@ def test_a_dangling_reference_names_the_documents_own_id(conn, tmp_path):
     # Stored past offset 3, the plant's 7 would read 10; the report names the 7.
     second = {
         "components": {},
-        "supplemental_attributes": [{"id": 9200, "name": "p", "fuel_cost_time_series": 7}],
+        "supplemental_attributes": [{"id": 9200, "name": "p", "energy_input_cost_time_series": 7}],
         "supplemental_attribute_associations": [
             {
                 "component_id": gen["id"],
@@ -403,7 +403,7 @@ def test_a_dangling_reference_names_the_documents_own_id(conn, tmp_path):
         ],
         "time_series_associations": [],
     }
-    with pytest.raises(griddb.InsertError, match="fuel_cost_time_series=7"):
+    with pytest.raises(griddb.InsertError, match="energy_input_cost_time_series=7"):
         griddb.insert_document(conn, second, strict=True)
 
 

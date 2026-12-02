@@ -169,7 +169,7 @@ sequenceDiagram
 Alongside those, `id` — the table's `INTEGER PRIMARY KEY AUTOINCREMENT` — carries the store-minted
 id plus its store's `id_offset`, mirroring infrastore's own declaration. It is not decoration: a time-series-backed
 cost payload names its series by this number, spelled `association_id` on the wire — a
-`TIME_SERIES_*` function data's `association_id`, `FuelCurve.fuel_cost_time_series`,
+`TIME_SERIES_*` function data's `association_id`, `EnergyInputCurve.energy_input_cost_time_series`,
 `MarketBidTimeSeriesCost.start_up_association_id`, and the two `*_association_id` fields on the
 incremental and average-rate curves. `association_id` is not a second column, only this one's wire
 spelling. `AUTOINCREMENT` is what makes it safe to carry: SQLite never reissues an id a delete

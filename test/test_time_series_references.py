@@ -26,7 +26,7 @@ def add_association(conn, owner_id, assoc_id, name):
 def test_dangling_view_lists_unresolved_references(fresh_db):
     make_entity(fresh_db, 1, "supplemental_attributes", "Payload")
     payload = {
-        "fuel_cost_time_series": 77,
+        "energy_input_cost_time_series": 77,
         "curve": {
             "initial_input_association_id": 78,
             "function_data": {"association_id": 1},
@@ -38,7 +38,7 @@ def test_dangling_view_lists_unresolved_references(fresh_db):
     )
     add_association(fresh_db, 1, 1, "load")
     assert fresh_db.execute(VIEW).fetchall() == [
-        (1, "supplemental_attributes", "value", '$."fuel_cost_time_series"', 77),
+        (1, "supplemental_attributes", "value", '$."energy_input_cost_time_series"', 77),
         (
             1,
             "supplemental_attributes",
@@ -57,10 +57,10 @@ def test_dangling_view_reads_a_reference_spelled_as_a_real(fresh_db):
     make_entity(fresh_db, 1, "supplemental_attributes", "Payload")
     fresh_db.execute(
         "INSERT INTO supplemental_attributes (id, TYPE, value) VALUES (1, 'Payload', ?)",
-        (json.dumps({"fuel_cost_time_series": 9.0}),),
+        (json.dumps({"energy_input_cost_time_series": 9.0}),),
     )
     view = "SELECT source_column, path, association_id FROM dangling_time_series_references"
-    assert fresh_db.execute(view).fetchall() == [("value", '$."fuel_cost_time_series"', 9.0)]
+    assert fresh_db.execute(view).fetchall() == [("value", '$."energy_input_cost_time_series"', 9.0)]
 
 
 def test_dangling_view_reads_a_bare_integer_reference(fresh_db):
@@ -78,7 +78,7 @@ def test_dangling_view_reads_a_bare_integer_reference(fresh_db):
 
 
 def _is_reference(key):
-    return key in ("association_id", "fuel_cost_time_series") or key.endswith(
+    return key in ("association_id", "energy_input_cost_time_series") or key.endswith(
         "_association_id"
     )
 

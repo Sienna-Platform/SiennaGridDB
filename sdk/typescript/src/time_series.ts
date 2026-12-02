@@ -58,7 +58,7 @@ export function derivedSources(rows: JsonObject[]): Map<number, number> {
 }
 
 function isReference(key: string): boolean {
-  return key === "association_id" || key === "fuel_cost_time_series" || key.endsWith("_association_id");
+  return key === "association_id" || key === "energy_input_cost_time_series" || key.endsWith("_association_id");
 }
 
 function collectDangling(found: Dangling[], entityId: number, node: unknown, storedIds: Set<number>): void {
