@@ -396,7 +396,16 @@ WHERE p.name = 'Plant A' AND cca.hrsg_index = 0
 ORDER BY cca.entity_id;
 ```
 
-Both were run against a database built from `schema/schema.sql` + `triggers.sql` +
+List every hydro plant's unit groups.
+Each `unit_ids` array is in commitment priority order:
+
+```sql
+SELECT p.name, g.key AS unit_group, g.value AS unit_ids
+FROM plants p, json_each(p.value, '$.unit_group_map') g
+WHERE p."TYPE" = 'HydroPowerPlant';
+```
+
+All three were run against a database built from `schema/schema.sql` + `triggers.sql` +
 `unit_registry.sql` + `views.sql` on this branch.
 
 ## Insert SDKs
