@@ -21,9 +21,9 @@ import pytest
 from conftest import SCHEMA_DIR, SCRIPTS_DIR, load_schemas_json, make_entity
 
 # Expected seed row counts (current sealed state).
-EXPECTED_QUANTITY_TYPES = 42
-EXPECTED_ALLOWED_UNITS = 68
-EXPECTED_UNIT_CONVENTIONS = 560
+EXPECTED_QUANTITY_TYPES = 45
+EXPECTED_ALLOWED_UNITS = 77
+EXPECTED_UNIT_CONVENTIONS = 541
 
 VERIFY_SCRIPT = SCRIPTS_DIR / "verify_unit_registry.py"
 REGISTRY_SQL = SCHEMA_DIR / "unit_registry.sql"
@@ -56,6 +56,9 @@ COMPLETENESS_ALLOWLIST = {
     ("transmission_interfaces", "violation_penalty"),
     # StorageCapitalCost.interconnection_cost has no unit annotation in the schemas
     ("storage_technologies", "interconnection_cost"),
+    # pu of base_voltage on an ACBus, kV on a DCBus; no same-row column tells
+    # the two apart, so no convention can hold both (see sql_codegen_map.json)
+    ("balancing_topologies", "voltage_setpoint"),
 }
 
 
@@ -1316,7 +1319,6 @@ def test_merged_hvdc_columns_registered(db):
         ).fetchall()
     )
     assert rows == {
-        "active_power_flow": "ActivePower/MW",
         "base_power": "ApparentPower/MVA",
         "operational_flow_limit": "ActivePower/MW",
         "rating": "ApparentPower/MVA",
@@ -1343,24 +1345,28 @@ def test_merged_hvdc_columns_registered(db):
         ("voltage", ["Voltage/kV"]),
         ("value_of_lost_load", ["CostPerEnergy/USD/MWh"]),
         # SiennaSchemas 0.2 annotates the LCC angles in rad.
-        ("rectifier_delay_angle", ["Angle/rad"]),
         ("inverter_extinction_angle_limits", ["Angle/rad"]),
         ("rectifier_bridges", ["Dimensionless/1"]),
         ("inverter_base_voltage", ["Voltage/kV"]),
-        ("dc_current", ["CurrentFlow/kA"]),
         ("rmpct_from", ["Fraction/1"]),
         # 0.2 made HVDC impedances and voltages natural units only.
         ("r", ["Resistance/ohm"]),
         ("rectifier_rc", ["Resistance/ohm"]),
         ("scheduled_dc_voltage", ["Voltage/kV"]),
         ("voltage_limits_from", ["Voltage/kV"]),
-        ("reactive_power_to", ["ReactivePower/MVAr", "ReactivePower/pu"]),
+        ("reactive_power_setpoint_to", ["ReactivePower/MVAr", "ReactivePower/pu"]),
+        # 0.6 moved the generic line's setpoint here: LCC and VSC have no such field.
+        ("active_power_setpoint", ["ActivePower/MW", "ActivePower/pu"]),
         # Curves with no unit annotation are attribute_identifiers instead.
         ("loss", []),
         ("converter_loss_from", []),
         # Removed by 0.2 (one field per quantity replaced the mode-multiplexed ones).
         ("dc_setpoint_from", []),
         ("transfer_setpoint", []),
+        # Removed by 0.6: solved power flow state is an output, not an input.
+        ("rectifier_delay_angle", []),
+        ("dc_current", []),
+        ("reactive_power_to", []),
     ],
 )
 def test_demoted_hvdc_attribute_conventions(db, name, expected):
@@ -1414,8 +1420,8 @@ def test_attribute_start_time_limits_wrong_unit_rejected(fresh_db):
 
 def test_interconnecting_converter_setpoints_one_quantity_each(db):
     """SiennaSchemas 0.2 replaced the mode-multiplexed dc_setpoint/ac_setpoint
-    with one setpoint per physical quantity, each with a fixed unit; voltage
-    fields are natural units only."""
+    with one setpoint per physical quantity. 0.6 moved the DC voltage target to
+    the voltage_setpoint of dc_bus."""
     rows = set(db.execute(
         "SELECT column_name, discriminator_value, quantity_kind, unit "
         "FROM unit_conventions WHERE table_name='interconnecting_converters' "
@@ -1424,8 +1430,9 @@ def test_interconnecting_converter_setpoints_one_quantity_each(db):
     assert rows == {
         ("dc_power_setpoint", "COMPONENT_BASE", "ActivePower", "pu"),
         ("dc_power_setpoint", "NATURAL_UNITS", "ActivePower", "MW"),
-        ("dc_voltage_setpoint", None, "Voltage", "kV"),
         ("power_factor_setpoint", None, "PowerFactor", "1"),
+        ("reactive_power_setpoint", "COMPONENT_BASE", "ReactivePower", "pu"),
+        ("reactive_power_setpoint", "NATURAL_UNITS", "ReactivePower", "MVAr"),
     }
 
 
@@ -1753,18 +1760,18 @@ def test_fixed_admittance_rejects_non_shunt_basis(fresh_db, value):
 
 
 # switched_admittance follows the schemas' ShuntAdmittanceUnitBasis too: one
-# arm per admittance_units value, across Y_increase/solved_admittance/admittance_limits.
+# arm per admittance_units value, across Y_increase/admittance_setting/admittance_limits.
 def test_switched_admittance_admittance_units_conventions(db):
     rows = db.execute(
         "SELECT column_name, discriminator_column, discriminator_value, quantity_kind, unit "
         "FROM unit_conventions WHERE table_name = 'switched_admittance' "
-        "AND column_name IN ('Y_increase', 'solved_admittance', 'voltage_limits')"
+        "AND column_name IN ('Y_increase', 'admittance_setting', 'voltage_limits')"
     ).fetchall()
     assert set(rows) == {
         ("Y_increase", "admittance_units", "NATURAL_UNITS", "Susceptance", "S"),
         ("Y_increase", "admittance_units", "COMPONENT_MVAR", "ReactivePower", "MVAr"),
-        ("solved_admittance", "admittance_units", "NATURAL_UNITS", "Susceptance", "S"),
-        ("solved_admittance", "admittance_units", "COMPONENT_MVAR", "ReactivePower", "MVAr"),
+        ("admittance_setting", "admittance_units", "NATURAL_UNITS", "Susceptance", "S"),
+        ("admittance_setting", "admittance_units", "COMPONENT_MVAR", "ReactivePower", "MVAr"),
         ("voltage_limits", None, None, "Voltage", "pu"),
     }
 

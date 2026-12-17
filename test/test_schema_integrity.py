@@ -520,10 +520,10 @@ def test_interconnecting_converter_bridges_ac_and_dc(fresh_db):
     ac, dc = make_bus(fresh_db, 1, "ac"), make_dc_bus(fresh_db, 2, "dc")
     make_entity(fresh_db, 99, "interconnecting_converters", "InterconnectingConverter")
     fresh_db.execute(
-        "INSERT INTO interconnecting_converters(id, name, bus, dc_bus, active_power, rating, "
-        "active_power_limits, power_units, base_power) "
-        "VALUES (99, 'c', ?, ?, 0.0, 100.0, json('{\"min\": 0.0, \"max\": 1.0}'), "
-        "'COMPONENT_BASE', 100.0)",
+        "INSERT INTO interconnecting_converters(id, name, bus, dc_bus, dc_control, ac_control, "
+        "rating, active_power_limits, power_units, base_power) "
+        "VALUES (99, 'c', ?, ?, 'UNDEFINED', 'UNDEFINED', 100.0, "
+        "json('{\"min\": 0.0, \"max\": 1.0}'), 'COMPONENT_BASE', 100.0)",
         (ac, dc),
     )
 

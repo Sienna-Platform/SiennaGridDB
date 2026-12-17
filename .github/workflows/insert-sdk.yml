@@ -20,7 +20,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sienna-Platform/power-openapi-models
-          ref: 564e3495c3cc5e7bc4b6070acf5f1fde933d81c8
+          ref: 26a2d342bfab65d37989f967fcd2b602aafa8cf6
           path: power-openapi-models
           fetch-depth: 1
       - uses: actions/setup-python@v5
@@ -42,14 +42,14 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sienna-Platform/PowerOpenAPIModels
-          ref: c14672d1d5cc1286eaa2b7a2906ccd4619c77b8d
+          ref: 5e6182bf86e9f1bbad28261743107fa96b7d29dd
           path: PowerOpenAPIModels
           fetch-depth: 1
       - name: Checkout power-openapi-models (golden fixtures)
         uses: actions/checkout@v4
         with:
           repository: Sienna-Platform/power-openapi-models
-          ref: 564e3495c3cc5e7bc4b6070acf5f1fde933d81c8
+          ref: 26a2d342bfab65d37989f967fcd2b602aafa8cf6
           path: power-openapi-models
           fetch-depth: 1
       - uses: julia-actions/setup-julia@v2
@@ -87,7 +87,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sienna-Platform/power-openapi-models
-          ref: 564e3495c3cc5e7bc4b6070acf5f1fde933d81c8
+          ref: 26a2d342bfab65d37989f967fcd2b602aafa8cf6
           path: power-openapi-models
           fetch-depth: 1
       - uses: actions/setup-node@v4

@@ -434,9 +434,8 @@ def test_transformer_circuits_columns_and_units(fresh_db):
         ).fetchall()
     )
     # r/x are absent here on purpose: they carry a parameter_units discriminator,
-    # asserted separately below. rating/rating_b/rating_c/active_power_flow/
-    # reactive_power_flow are likewise absent: they carry a power_units
-    # discriminator, also asserted separately below.
+    # asserted separately below. rating/rating_b/rating_c are likewise absent:
+    # they carry a power_units discriminator, also asserted separately below.
     assert registered == {
         ("tap", "Dimensionless", "1"),
         ("alpha", "Angle", "rad"),
@@ -476,10 +475,6 @@ def test_transformer_circuits_columns_and_units(fresh_db):
         ("rating_b", "NATURAL_UNITS"): ("ApparentPower", "MVA"),
         ("rating_c", "COMPONENT_BASE"): ("ApparentPower", "pu"),
         ("rating_c", "NATURAL_UNITS"): ("ApparentPower", "MVA"),
-        ("active_power_flow", "COMPONENT_BASE"): ("ActivePower", "pu"),
-        ("active_power_flow", "NATURAL_UNITS"): ("ActivePower", "MW"),
-        ("reactive_power_flow", "COMPONENT_BASE"): ("ReactivePower", "pu"),
-        ("reactive_power_flow", "NATURAL_UNITS"): ("ReactivePower", "MVAr"),
         ("operational_flow_limit", "COMPONENT_BASE"): ("ActivePower", "pu"),
         ("operational_flow_limit", "NATURAL_UNITS"): ("ActivePower", "MW"),
         ("controlled_active_power_flow_limits", "COMPONENT_BASE"): ("ActivePower", "pu"),

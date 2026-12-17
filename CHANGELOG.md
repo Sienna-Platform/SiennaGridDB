@@ -7,6 +7,60 @@ release as MAJOR*10000 + MINOR*100 + PATCH.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+Built from SiennaSchemas v0.6.0. `PRAGMA user_version = 600`. A database built from 0.5.x
+does not read at 0.6.0: build it again from a 0.6 document.
+
+### Schema
+
+- Setpoints replace the solved power flow state.
+  - `active_power` and `reactive_power` are `active_power_setpoint` and
+    `reactive_power_setpoint` on `thermal_generators`, `renewable_generators`,
+    `hydro_generators`, `storage_units` and `sources`. They are nullable and have no default:
+    `NULL` means that the source gives no setpoint.
+  - `renewable_generators.power_factor` is `power_factor_setpoint`, nullable, in [0, 1].
+  - `synchronous_condensers.reactive_power` is `reactive_power_setpoint`. The table gets
+    `control_mode` and `reactive_power_range_limits`.
+  - `transmission_interchanges.active_power_flow` is `scheduled_transfer`.
+  - `switched_admittance.solved_admittance` is `admittance_setting`.
+  - `interconnecting_converters` gets `reactive_power_setpoint`. `dc_control` and `ac_control`
+    are required and have no default; `UNDEFINED` is a value of each.
+  - The attribute `active_power_pump` is `active_power_pump_setpoint`, and the VSC attributes
+    `reactive_power_from` and `reactive_power_to` are `reactive_power_setpoint_from` and
+    `reactive_power_setpoint_to`.
+- Removed the solved state: `active_power_flow` and `reactive_power_flow` on
+  `transmission_lines`, `generic_arc_impedances`, `series_compensators`,
+  `transformer_circuits` and `tmodel_hvdc_lines`; `balancing_topologies.angle` and
+  `magnitude`; `interconnecting_converters.active_power` and `dc_voltage_setpoint`;
+  `facts_control_devices.reactive_power_required`; and the attributes `dc_current`,
+  `rectifier_delay_angle` and `inverter_extinction_angle`.
+- `two_terminal_hvdc_lines.active_power_flow` is removed. The generic line's
+  `active_power_setpoint` is an attribute, because LCC and VSC lines have no such field.
+- `LogicalGenerationUnit` rows go in `thermal_generators`. `HybridPowerPlant` rows go in
+  `plants`, with their members in `plant_associations`. `HybridSystem` is removed.
+- `FuelCurve` is `EnergyInputCurve`. The `operation_cost` CHECKs on `thermal_generators` and
+  `hydro_generators` accept `variable_cost_type` `ENERGY_INPUT` (was `FUEL`), and an
+  `EnergyInputCurve` must have an `energy_input_cost`: a number or a time series reference.
+- The `production_cost` conventions of an `EnergyInputCurve` use `energy_input_units` as the
+  second discriminator. `INPUT_OUTPUT` registers `MMBtu/h`, `GJ/h` and `L/h`; `INCREMENTAL`
+  and `AVERAGE_RATE` register `MMBtu/MWh`. The vocabulary has no `GJ/MWh`, so a GJ heat rate
+  has no convention.
+- The `inflow`, `outflow` and `spillage_limits` of a `HEAD` reservoir are in `m3/s` (was
+  `m/s`).
+- `balancing_topologies.voltage_setpoint` and `voltage_limits` have no unit convention. They
+  are pu of `base_voltage` on an `ACBus` and kV on a `DCBus`, and no column of the row tells the
+  two apart.
+- `dangling_time_series_references` no longer reads `fuel_cost_time_series`. An
+  `energy_input_cost` time series is an `association_id`.
+
+### Insert SDKs
+
+- The Python, Julia and TypeScript SDKs no longer treat `fuel_cost_time_series` as a time
+  series reference.
+- The Julia SDK requires PowerOpenAPIModels 0.6. CI tests the SDKs against PowerOpenAPIModels
+  at `5e6182b` (0.6.0) and power-openapi-models at v0.6.0 (`26a2d34`).
+
 ## [0.5.0] - 2026-11-16
 
 Built from SiennaSchemas v0.5.0. `PRAGMA user_version = 500`.
@@ -253,7 +307,8 @@ consumer. Every later schema or registry change bumps it from here.
 - 14 of 52 tables are not `STRICT`, so declared numeric columns on those tables accept
   text.
 
-[Unreleased]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.2.0...v0.3.0

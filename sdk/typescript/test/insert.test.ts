@@ -57,8 +57,8 @@ test.skipIf(!hasGolden)("strict gap rolls back", () => {
 
 test("unsupported type", () => {
   const db = fresh();
-  expect(insertComponents(db, "HybridSystem", [{ id: 1 }]).unsupported).toEqual({ HybridSystem: 1 });
-  expect(() => insertComponents(db, "HybridSystem", [{ id: 1 }], { strict: true })).toThrow(
+  expect(insertComponents(db, "BilateralTransaction", [{ id: 1 }]).unsupported).toEqual({ BilateralTransaction: 1 });
+  expect(() => insertComponents(db, "BilateralTransaction", [{ id: 1 }], { strict: true })).toThrow(
     InsertError,
   );
 });
@@ -255,27 +255,32 @@ test.skipIf(!hasGolden)("a plant owns series as a supplemental attribute", () =>
   expect(count(db, "time_series_associations")).toBe(1);
 });
 
-// A golden thermal whose fuel cost is the series 7, with a DeterministicSingleTimeSeries 8
+// A golden thermal whose energy input price is the series 7, with a DeterministicSingleTimeSeries 8
 // derived from it: same array, owner, name and features, plus forecast windows.
-function fuelCostSeries(doc: JsonObject): JsonObject {
+function energyInputCostSeries(doc: JsonObject): JsonObject {
   const gen = thermal(doc);
   const cost = (gen.operation_cost as JsonObject).variable_operation_cost as JsonObject;
-  Object.assign(cost, { variable_cost_type: "FUEL", fuel_cost: null, fuel_cost_time_series: 8 });
+  Object.assign(cost, {
+    variable_cost_type: "ENERGY_INPUT",
+    energy_input_units: "MMBtu",
+    energy_input_cost_units: "USD/MMBtu",
+    energy_input_cost: { association_id: 8 },
+  });
   const derived = series(gen, 8, {
     time_series_type: "DeterministicSingleTimeSeries",
-    name: "fuel_cost",
+    name: "energy_input_cost",
     horizon: "PT24H",
     interval: "PT24H",
     count: 1,
   });
-  doc.time_series_associations = [series(gen, 7, { name: "fuel_cost" }), derived];
+  doc.time_series_associations = [series(gen, 7, { name: "energy_input_cost" }), derived];
   delete doc.ext;
   return gen;
 }
 
 test.skipIf(!hasGolden)("a DeterministicSingleTimeSeries is reported and strict raises", () => {
   const doc = golden();
-  fuelCostSeries(doc);
+  energyInputCostSeries(doc);
   const db = fresh();
   expect(insertDocument(db, doc).unsupported.DeterministicSingleTimeSeries).toBe(1);
   expect(db.prepare("SELECT id FROM time_series_associations").all()).toEqual([{ id: 7 }]);
@@ -284,22 +289,22 @@ test.skipIf(!hasGolden)("a DeterministicSingleTimeSeries is reported and strict 
 
 test.skipIf(!hasGolden)("a reference to a derived series points at its source", () => {
   const doc = golden();
-  const gen = fuelCostSeries(doc);
+  const gen = energyInputCostSeries(doc);
   const db = fresh();
   insertDocument(db, doc);
   const stored = db.prepare("SELECT operation_cost FROM thermal_generators WHERE id = ?").get(gen.id) as {
     operation_cost: string;
   };
-  expect(stored.operation_cost).toContain('"fuel_cost_time_series":7');
+  expect(stored.operation_cost).toContain('"energy_input_cost":{"association_id":7}');
   expect(db.prepare("SELECT * FROM dangling_time_series_references").all()).toEqual([]);
   // The caller's document is left as it was.
   const cost = (gen.operation_cost as JsonObject).variable_operation_cost as JsonObject;
-  expect(cost.fuel_cost_time_series).toBe(8);
+  expect(cost.energy_input_cost).toEqual({ association_id: 8 });
 });
 
 test.skipIf(!hasGolden)("a reference no stored series has is reported and strict raises", () => {
   const doc = golden();
-  const gen = fuelCostSeries(doc);
+  const gen = energyInputCostSeries(doc);
   // The payload names 8, but the document holds no series.
   doc.time_series_associations = [];
   const db = fresh();
@@ -308,18 +313,18 @@ test.skipIf(!hasGolden)("a reference no stored series has is reported and strict
     { association_id: 8 },
   ]);
   expect(() => insertDocument(fresh(), doc, { strict: true })).toThrow(
-    `first: entity ${String(gen.id)} fuel_cost_time_series=8`,
+    `first: entity ${String(gen.id)} association_id=8`,
   );
 });
 
 test("remapReferences copies only what changes", () => {
   const untouched = { curve: [1, 2], association_id: 3 };
-  const node = { a: untouched, b: [{ fuel_cost_time_series: 8 }], c: 8 };
+  const node = { a: untouched, b: [{ energy_input_cost: { association_id: 8 } }], c: 8 };
   const remap = (ref: number) => (ref === 8 ? 7 : ref);
   const out = remapReferences(node, remap);
-  expect(out).toEqual({ a: untouched, b: [{ fuel_cost_time_series: 7 }], c: 8 });
+  expect(out).toEqual({ a: untouched, b: [{ energy_input_cost: { association_id: 7 } }], c: 8 });
   expect(out.a).toBe(untouched);
-  expect(node.b[0].fuel_cost_time_series).toBe(8);
+  expect(node.b[0].energy_input_cost.association_id).toBe(8);
   expect(remapReferences(untouched, remap)).toBe(untouched);
   expect(remapReferences(node, undefined)).toBe(node);
 });
@@ -554,7 +559,7 @@ test.skipIf(!hasGolden)("a commit check failure rolls back and throws", () => {
 
 test.skipIf(!hasGolden)("a non-finite number throws", () => {
   const db = fresh();
-  const bus = { ...loneBus(golden()), magnitude: Infinity };
+  const bus = { ...loneBus(golden()), voltage_setpoint: Infinity };
   expect(() => insertComponent(db, "ACBus", bus)).toThrow(InsertError);
   expect(count(db, "entities")).toBe(0);
 });
@@ -608,13 +613,13 @@ test.skipIf(!hasGolden)("a dangling reference names the document's own id", () =
   // Stored past offset 3, the plant's 7 would read 10; the report names the 7.
   const second: JsonObject = {
     components: {},
-    supplemental_attributes: [{ id: 9200, name: "p", fuel_cost_time_series: 7 }],
+    supplemental_attributes: [{ id: 9200, name: "p", energy_input_cost: { association_id: 7 } }],
     supplemental_attribute_associations: [
       { component_id: gen.id, component_type: "ThermalStandard", attribute_id: 9200, attribute_type: "ThermalPowerPlant" },
     ],
     time_series_associations: [],
   };
-  expect(() => insertDocument(db, second, { strict: true })).toThrow(/fuel_cost_time_series=7/);
+  expect(() => insertDocument(db, second, { strict: true })).toThrow(/association_id=7/);
 });
 
 test.skipIf(!hasGolden)("insertFile hashes a feature written as 2030.0 as a Float, as infrastore does", () => {

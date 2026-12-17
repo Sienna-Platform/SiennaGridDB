@@ -123,25 +123,27 @@ if HAS_GOLDEN
         end
     end
 
-    # A thermal whose fuel cost is the series 7, with a DeterministicSingleTimeSeries 8
-    # derived from it: same array, owner, name and features, plus forecast windows.
-    function fuel_cost_series!(doc)
+    # A thermal whose energy input price is the series 7, with a
+    # DeterministicSingleTimeSeries 8 derived from it: same array, owner, name and
+    # features, plus forecast windows.
+    function energy_input_cost_series!(doc)
         gen = doc["components"]["ThermalStandard"][1]
         cost = gen["operation_cost"]["variable_operation_cost"]
-        cost["variable_cost_type"] = "FUEL"
-        cost["fuel_cost"] = nothing
-        cost["fuel_cost_time_series"] = 8
+        cost["variable_cost_type"] = "ENERGY_INPUT"
+        cost["energy_input_units"] = "MMBtu"
+        cost["energy_input_cost_units"] = "USD/MMBtu"
+        cost["energy_input_cost"] = Dict{String, Any}("association_id" => 8)
         derived = series(
             gen["id"],
             8;
-            name="fuel_cost",
+            name="energy_input_cost",
             time_series_type="DeterministicSingleTimeSeries",
             horizon="PT24H",
             interval="PT24H",
             count=1,
         )
         doc["time_series_associations"] =
-            Any[series(gen["id"], 7; name="fuel_cost"), derived]
+            Any[series(gen["id"], 7; name="energy_input_cost"), derived]
         delete!(doc, "ext")
         return gen
     end
@@ -150,7 +152,7 @@ if HAS_GOLDEN
         mktempdir() do dir
             fresh(dir) do db
                 doc = golden()
-                fuel_cost_series!(doc)
+                energy_input_cost_series!(doc)
                 report = insert_document!(db, doc)
                 @test report.unsupported["DeterministicSingleTimeSeries"] == 1
                 @test query_rows(db, "SELECT id FROM time_series_associations") == [(7,)]
@@ -167,13 +169,14 @@ if HAS_GOLDEN
         mktempdir() do dir
             fresh(dir) do db
                 doc = golden()
-                gen = fuel_cost_series!(doc)
+                gen = energy_input_cost_series!(doc)
                 insert_document!(db, doc)
                 sql = "SELECT operation_cost FROM thermal_generators WHERE id = $(gen["id"])"
                 stored = JSON.parse(only(query_rows(db, sql))[1])
-                @test stored["variable_operation_cost"]["fuel_cost_time_series"] == 7
-                @test gen["operation_cost"]["variable_operation_cost"]["fuel_cost_time_series"] ==
-                      8
+                @test stored["variable_operation_cost"]["energy_input_cost"]["association_id"] ==
+                      7
+                cost = gen["operation_cost"]["variable_operation_cost"]
+                @test cost["energy_input_cost"]["association_id"] == 8
             end
         end
     end
@@ -182,14 +185,14 @@ if HAS_GOLDEN
         mktempdir() do dir
             fresh(dir) do db
                 doc = golden()
-                gen = fuel_cost_series!(doc)
+                gen = energy_input_cost_series!(doc)
                 # The payload names 8, but the document holds no series.
                 doc["time_series_associations"] = Any[]
                 report = insert_document!(db, doc)
                 @test report.unsupported["dangling_time_series_references"] == 1
                 sql = "SELECT association_id FROM dangling_time_series_references"
                 @test query_rows(db, sql) == [(8,)]
-                first = "first: entity $(gen["id"]) fuel_cost_time_series=8"
+                first = "first: entity $(gen["id"]) association_id=8"
                 @test_throws Regex(first) insert_document!(db, doc; strict=true)
             end
         end
@@ -199,20 +202,22 @@ if HAS_GOLDEN
         untouched = Dict{String, Any}("curve" => Any[1, 2], "association_id" => 3)
         node = Dict{String, Any}(
             "a" => untouched,
-            "b" => Any[Dict{String, Any}("fuel_cost_time_series" => 8)],
+            "b" => Any[Dict{String, Any}(
+                "energy_input_cost" => Dict{String, Any}("association_id" => 8),
+            )],
             "c" => 8,
         )
         remap = G.SeriesRemap(Dict(8 => 7), 0)
         out = G.remap_references(node, remap)
-        @test out["b"][1]["fuel_cost_time_series"] == 7
+        @test out["b"][1]["energy_input_cost"]["association_id"] == 7
         @test out["c"] == 8
         @test out["a"] === untouched
-        @test node["b"][1]["fuel_cost_time_series"] == 8
+        @test node["b"][1]["energy_input_cost"]["association_id"] == 8
         @test G.remap_references(untouched, remap) === untouched
         @test G.remap_references(node, G.SeriesRemap(Dict{Int, Int}(), 0)) === node
         @test G.remap_references(node, G.SeriesRemap(Dict(8 => 7), 10))["c"] == 8
-        @test G.remap_references(node, G.SeriesRemap(Dict(8 => 7), 10))["b"][1]["fuel_cost_time_series"] ==
-              17
+        shifted = G.remap_references(node, G.SeriesRemap(Dict(8 => 7), 10))
+        @test shifted["b"][1]["energy_input_cost"]["association_id"] == 17
     end
 end
 
@@ -235,7 +240,7 @@ if HAS_GOLDEN
         mktempdir() do dir
             fresh(dir) do db
                 bus = lone_bus(golden())
-                bus["magnitude"] = Inf
+                bus["voltage_setpoint"] = Inf
                 @test_throws InsertError insert_component!(db, "ACBus", bus)
                 @test count_rows(db, "entities") == 0
             end
@@ -302,7 +307,7 @@ if HAS_GOLDEN
                     "supplemental_attributes" => Any[Dict{String, Any}(
                         "id" => 9200,
                         "name" => "p",
-                        "fuel_cost_time_series" => 7,
+                        "energy_input_cost" => Dict{String, Any}("association_id" => 7),
                     )],
                     "supplemental_attribute_associations" => Any[Dict{String, Any}(
                         "component_id" => gen,
@@ -317,7 +322,7 @@ if HAS_GOLDEN
                 catch e
                     e
                 end
-                @test occursin("fuel_cost_time_series=7", sprint(showerror, err))
+                @test occursin("association_id=7", sprint(showerror, err))
             end
         end
     end
