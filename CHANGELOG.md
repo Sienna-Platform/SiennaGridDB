@@ -67,7 +67,7 @@ does not read at 0.6.0: build it again from a 0.6 document.
 - The Python, Julia and TypeScript SDKs no longer treat `fuel_cost_time_series` as a time
   series reference.
 - The Julia SDK requires PowerOpenAPIModels 0.6. CI tests the SDKs against PowerOpenAPIModels
-  at `5e6182b` (0.6.0) and power-openapi-models at v0.6.0 (`26a2d34`).
+  at `8faf128` (0.6.1) and power-openapi-models at v0.6.1 (`81a1e67`).
 
 ## [0.5.0] - 2026-11-16
 
