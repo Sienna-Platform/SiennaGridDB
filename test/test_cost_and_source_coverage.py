@@ -239,8 +239,8 @@ def test_input_output_and_incremental_units_differ(db):
 
 
 def test_energy_input_curve_units_follow_energy_input_units(db):
-    """An EnergyInputCurve y axis is a rate of its energy_input_units. GJ/MWh is
-    absent from the unit vocabulary, so a GJ heat rate stays unregistered."""
+    """An EnergyInputCurve y axis is its energy_input_units per hour (INPUT_OUTPUT)
+    or per MWh (INCREMENTAL, AVERAGE_RATE), for each of the five input units."""
     units = {
         (r[0], r[1]): r[2]
         for r in db.execute(
@@ -251,13 +251,12 @@ def test_energy_input_curve_units_follow_energy_input_units(db):
                  AND discriminator_column_2 = 'production_cost.energy_input_units'"""
         ).fetchall()
     }
-    assert units == {
-        ("INPUT_OUTPUT", "MMBtu"): "MMBtu/h",
-        ("INPUT_OUTPUT", "GJ"): "GJ/h",
-        ("INPUT_OUTPUT", "L"): "L/h",
-        ("INCREMENTAL", "MMBtu"): "MMBtu/MWh",
-        ("AVERAGE_RATE", "MMBtu"): "MMBtu/MWh",
-    }
+    expected = {}
+    for unit in ("MMBtu", "GJ", "L", "m3", "km3"):
+        expected[("INPUT_OUTPUT", unit)] = f"{unit}/h"
+        expected[("INCREMENTAL", unit)] = f"{unit}/MWh"
+        expected[("AVERAGE_RATE", unit)] = f"{unit}/MWh"
+    assert units == expected
 
 
 def test_storage_units_registers_its_real_curve_paths(db):

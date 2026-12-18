@@ -1,6 +1,6 @@
 -- Requires SQLite >= 3.45. Test-only: drops every table below, so never run
 -- against a live dataset.
-PRAGMA user_version = 600; -- .schema-version as MAJOR*10000 + MINOR*100 + PATCH
+PRAGMA user_version = 601; -- .schema-version as MAJOR*10000 + MINOR*100 + PATCH
 
 DROP TABLE IF EXISTS prime_mover_types;
 

@@ -51,7 +51,8 @@ INSERT INTO quantity_kinds (name, default_unit, dimension, description) VALUES
     ('Voltage', 'kV', '{"I":-1,"L":2,"M":1,"T":-3}', 'Voltage'),
     ('VoltagePerPower', 'kV/MW', '{"I":-1}', 'Voltage change per unit of active power (DC voltage droop gain)'),
     ('Volume', 'm3', '{"L":3}', 'Volume'),
-    ('VolumeFlowRate', 'm3/s', '{"L":3,"T":-1}', 'Volumetric flow rate');
+    ('VolumeFlowRate', 'm3/s', '{"L":3,"T":-1}', 'Volumetric flow rate'),
+    ('VolumePerEnergy', 'm3/MWh', '{"L":1,"M":-1,"T":2}', 'Fuel volume per unit of electrical energy (the volume counterpart of heat rate)');
 
 -- 2. Allowed (quantity_kind, unit) vocabulary
 INSERT INTO allowed_units (quantity_kind, unit) VALUES
@@ -101,6 +102,7 @@ INSERT INTO allowed_units (quantity_kind, unit) VALUES
     ('FractionPerTime', '1/min'),
     ('Frequency', 'Hz'),
     ('HeadRate', 'm/s'),
+    ('HeatRate', 'GJ/MWh'),
     ('HeatRate', 'MMBtu/MWh'),
     ('Impedance', 'ohm'),
     ('Inductance', 'H'),
@@ -131,7 +133,12 @@ INSERT INTO allowed_units (quantity_kind, unit) VALUES
     ('Volume', 'km3'),
     ('Volume', 'm3'),
     ('VolumeFlowRate', 'L/h'),
-    ('VolumeFlowRate', 'm3/s');
+    ('VolumeFlowRate', 'km3/h'),
+    ('VolumeFlowRate', 'm3/h'),
+    ('VolumeFlowRate', 'm3/s'),
+    ('VolumePerEnergy', 'L/MWh'),
+    ('VolumePerEnergy', 'km3/MWh'),
+    ('VolumePerEnergy', 'm3/MWh');
 
 -- 3. Column unit conventions
 INSERT INTO unit_conventions (table_name, column_name, quantity_kind, unit, discriminator_column, discriminator_value, discriminator_column_2, discriminator_value_2, base_power_ref, base_voltage_ref, description) VALUES
@@ -318,13 +325,23 @@ INSERT INTO unit_conventions (table_name, column_name, quantity_kind, unit, disc
     ('hydro_generators', 'outflow_limits', 'VolumeFlowRate', 'm3/s', NULL, NULL, NULL, NULL, NULL, NULL, 'Turbine outflow limits. Set to `null` if not applicable.'),
     ('hydro_generators', 'powerhouse_elevation', 'Elevation', 'm', NULL, NULL, NULL, NULL, NULL, NULL, 'Height level above the sea level of the powerhouse on which the turbine is installed.'),
     ('hydro_generators', 'production_cost', 'CostPerEnergy', 'USD/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Average-rate cost curve (production_cost column); payload power_units must be NATURAL_UNITS'),
+    ('hydro_generators', 'production_cost', 'HeatRate', 'GJ/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Average heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'L/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'HeatRate', 'MMBtu/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Average heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'km3/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'm3/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'CostPerEnergy', 'USD/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Incremental (marginal) cost curve (production_cost column); payload power_units must be NATURAL_UNITS'),
+    ('hydro_generators', 'production_cost', 'HeatRate', 'GJ/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Incremental heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'L/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'HeatRate', 'MMBtu/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Incremental heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'km3/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumePerEnergy', 'm3/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'CostPerTime', 'USD/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Input-output cost curve: the y coordinate is a cost rate at a power level, not a marginal cost (production_cost column); payload power_units must be NATURAL_UNITS'),
     ('hydro_generators', 'production_cost', 'EnergyInputRate', 'GJ/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is an energy input rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'VolumeFlowRate', 'L/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'production_cost', 'EnergyInputRate', 'MMBtu/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is an energy input rate; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumeFlowRate', 'km3/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('hydro_generators', 'production_cost', 'VolumeFlowRate', 'm3/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('hydro_generators', 'ramp_limits', 'ActivePowerChangeRate', 'pu/min', 'power_units', 'COMPONENT_BASE', NULL, NULL, NULL, NULL, 'Ramp up and ramp down limits.'),
     ('hydro_generators', 'ramp_limits', 'ActivePowerChangeRate', 'MW/min', 'power_units', 'NATURAL_UNITS', NULL, NULL, NULL, NULL, 'Ramp up and ramp down limits.'),
     ('hydro_generators', 'rating', 'ApparentPower', 'pu', 'power_units', 'COMPONENT_BASE', NULL, NULL, 'base_power', NULL, 'Maximum AC side output power rating of the unit. Not to be confused with base_power.'),
@@ -560,13 +577,23 @@ INSERT INTO unit_conventions (table_name, column_name, quantity_kind, unit, disc
     ('thermal_generators', 'operation_cost.shut_down', 'Money', 'USD', NULL, NULL, NULL, NULL, NULL, NULL, 'Shut-down cost (operation_cost JSON path)'),
     ('thermal_generators', 'operation_cost.start_up', 'Money', 'USD', NULL, NULL, NULL, NULL, NULL, NULL, 'Start-up cost (operation_cost JSON path)'),
     ('thermal_generators', 'production_cost', 'CostPerEnergy', 'USD/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Average-rate cost curve (production_cost column); payload power_units must be NATURAL_UNITS'),
+    ('thermal_generators', 'production_cost', 'HeatRate', 'GJ/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Average heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'L/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'HeatRate', 'MMBtu/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Average heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'km3/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'm3/MWh', 'production_cost.value_curve.curve_type', 'AVERAGE_RATE', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Average fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'CostPerEnergy', 'USD/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Incremental (marginal) cost curve (production_cost column); payload power_units must be NATURAL_UNITS'),
+    ('thermal_generators', 'production_cost', 'HeatRate', 'GJ/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Incremental heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'L/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'HeatRate', 'MMBtu/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Incremental heat rate of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'km3/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumePerEnergy', 'm3/MWh', 'production_cost.value_curve.curve_type', 'INCREMENTAL', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Incremental fuel volume per MWh of an EnergyInputCurve; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'CostPerTime', 'USD/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.variable_cost_type', 'COST', NULL, NULL, 'Input-output cost curve: the y coordinate is a cost rate at a power level, not a marginal cost (production_cost column); payload power_units must be NATURAL_UNITS'),
     ('thermal_generators', 'production_cost', 'EnergyInputRate', 'GJ/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'GJ', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is an energy input rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'VolumeFlowRate', 'L/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'L', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'production_cost', 'EnergyInputRate', 'MMBtu/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'MMBtu', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is an energy input rate; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumeFlowRate', 'km3/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'km3', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
+    ('thermal_generators', 'production_cost', 'VolumeFlowRate', 'm3/h', 'production_cost.value_curve.curve_type', 'INPUT_OUTPUT', 'production_cost.energy_input_units', 'm3', NULL, NULL, 'Input-output curve of an EnergyInputCurve: the y coordinate is a fuel volume rate; the money is carried separately by energy_input_cost (production_cost column)'),
     ('thermal_generators', 'ramp_limits', 'ActivePowerChangeRate', 'pu/min', 'power_units', 'COMPONENT_BASE', NULL, NULL, NULL, NULL, 'Ramp up and ramp down limits.'),
     ('thermal_generators', 'ramp_limits', 'ActivePowerChangeRate', 'MW/min', 'power_units', 'NATURAL_UNITS', NULL, NULL, NULL, NULL, 'Ramp up and ramp down limits.'),
     ('thermal_generators', 'rating', 'ApparentPower', 'pu', 'power_units', 'COMPONENT_BASE', NULL, NULL, 'base_power', NULL, 'Maximum AC side output power rating of the unit. Not to be confused with base_power.'),
@@ -703,4 +730,4 @@ INSERT INTO unit_management_metadata (key, value, description) VALUES
 -- Inserting this row activates the immutability triggers. See the
 -- module docstring of generate_unit_registry.py for the exact repr.
 INSERT INTO unit_management_metadata (key, value, description) VALUES
-    ('unit_conventions_checksum', '15b5f40fbd0ba777631787c65aab1fe463b5e31b2144d75ed08a4e9186b9b3ee', 'Registry content fingerprint -- verify with scripts/verify_unit_registry.py');
+    ('unit_conventions_checksum', 'aa9e4aff4cbb10e82298c2a1f2e8a9c2b4a728e393718293dc1d33f7db36ac55', 'Registry content fingerprint -- verify with scripts/verify_unit_registry.py');

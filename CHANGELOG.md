@@ -9,7 +9,7 @@ release as MAJOR*10000 + MINOR*100 + PATCH.
 
 ## [0.6.0] - 2026-12-17
 
-Built from SiennaSchemas v0.6.0. `PRAGMA user_version = 600`. A database built from 0.5.x
+Built from SiennaSchemas v0.6.1. `PRAGMA user_version = 601`. A database built from 0.5.x
 does not read at 0.6.0: build it again from a 0.6 document.
 
 ### Schema
@@ -43,9 +43,9 @@ does not read at 0.6.0: build it again from a 0.6 document.
   `EnergyInputCurve` must have an `energy_input_cost`: a number, or an object with an integer
   `association_id`. The CHECKs reject all other shapes.
 - The `production_cost` conventions of an `EnergyInputCurve` use `energy_input_units` as the
-  second discriminator. `INPUT_OUTPUT` registers `MMBtu/h`, `GJ/h` and `L/h`; `INCREMENTAL`
-  and `AVERAGE_RATE` register `MMBtu/MWh`. The vocabulary has no `GJ/MWh`, so a GJ heat rate
-  has no convention.
+  second discriminator. Each of the five input units (`MMBtu`, `GJ`, `L`, `m3`, `km3`) has a
+  convention: a rate per hour for `INPUT_OUTPUT`, and an amount per MWh for `INCREMENTAL` and
+  `AVERAGE_RATE`. The per-MWh volume units use the quantity kind `VolumePerEnergy`.
 - The `column_units` view shows `discriminator_column_2` and `discriminator_value_2`. Each row
   of the view is now unique.
 - The `inflow`, `outflow` and `spillage_limits` of a `HEAD` reservoir are in `m3/s` (was
