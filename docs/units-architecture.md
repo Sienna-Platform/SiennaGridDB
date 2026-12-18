@@ -269,7 +269,7 @@ contradict each other, silently. Cross-row agreement is an application responsib
 trigger could enforce it but does not exist today.
 
 **Accepted limitation.** The base columns a `COMPONENT_BASE` row resolves against —
-`balancing_topologies.base_voltage`, `sources.base_voltage`,
+`ac_buses.base_voltage`, `sources.base_voltage`,
 `transformer_circuits.base_voltage_primary`/`base_voltage_secondary` — are nullable, and nothing
 enforces that they are actually set. An ordinary insert of a `transmission_lines` row whose buses
 have no `base_voltage` set succeeds: `parameter_units` defaults to `COMPONENT_BASE`, `base_power`
@@ -278,7 +278,7 @@ since `Resistance`/`Reactance` resolve via `base_voltage^2/base_power`, that pu 
 converted at all. This is strictly worse than the cross-row disagreement above: the value is
 absent, not merely inconsistent. Closing it would require either per-table triggers asserting the
 resolved base is non-null when `parameter_units = 'COMPONENT_BASE'`, or making
-`balancing_topologies.base_voltage` `NOT NULL`; both are open decisions, not yet taken.
+`ac_buses.base_voltage` `NOT NULL`; both are open decisions, not yet taken.
 
 ### Mechanical resolution: rules + base references
 
@@ -299,11 +299,11 @@ No arrow means a same-row column; an arrow is an FK hop, each segment after the 
 ```
 base_power_ref   = 'base_power_12'                                            -- same row
 base_power_ref   = 'circuit->transformer_circuits.base_power'                 -- one hop
-base_voltage_ref = 'arc_id->arcs.from_id->balancing_topologies.base_voltage'  -- two hops
+base_voltage_ref = 'arc_id->arcs.from_id->ac_buses.base_voltage'              -- two hops
 ```
 
 The rule: a base must be reachable **without leaving the database** — same-row and FK-path both
-satisfy that; only "in the modeling application" doesn't. `balancing_topologies.base_voltage` is new
+satisfy that; only "in the modeling application" doesn't. `ac_buses.base_voltage` is new
 — bus base voltage previously lived only as an `attributes` row — and is the target of most
 two-winding and line paths.
 `transmission_lines` and `fixed_admittance` also gained their own same-row `base_power`.

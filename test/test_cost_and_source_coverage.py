@@ -45,8 +45,10 @@ PIECEWISE_IO_COST = {
 
 
 def make_bus(conn, bus_id, name):
-    make_entity(conn, bus_id, "balancing_topologies", "ACBus", is_topology=1)
-    conn.execute("INSERT INTO balancing_topologies(id, name) VALUES (?, ?)", (bus_id, name))
+    make_entity(conn, bus_id, "ac_buses", "ACBus", is_topology=1)
+    conn.execute(
+        "INSERT INTO ac_buses(id, name, number) VALUES (?, ?, ?)", (bus_id, name, bus_id)
+    )
     return bus_id
 
 

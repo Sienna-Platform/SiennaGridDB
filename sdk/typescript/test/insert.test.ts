@@ -554,7 +554,7 @@ test.skipIf(!hasGolden)("a commit check failure rolls back and throws", () => {
   expect(db.inTransaction).toBe(false);
   expect(count(db, "entities")).toBe(0);
   insertComponent(db, "ACBus", loneBus(golden()));
-  expect(count(db, "balancing_topologies")).toBe(1);
+  expect(count(db, "ac_buses")).toBe(1);
 });
 
 test.skipIf(!hasGolden)("a non-finite number throws", () => {

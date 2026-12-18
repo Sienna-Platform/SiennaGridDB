@@ -457,7 +457,7 @@ def test_a_commit_check_failure_rolls_back_and_raises(conn):
     assert not conn.in_transaction
     assert count(conn, "entities") == 0
     griddb.insert_component(conn, "ACBus", lone_bus(golden()))
-    assert count(conn, "balancing_topologies") == 1
+    assert count(conn, "ac_buses") == 1
 
 
 def test_a_model_is_stored_with_its_wire_field_names(conn):

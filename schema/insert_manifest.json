@@ -157,11 +157,11 @@
           "path": "load_zone"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'ACBus')",
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'ac_buses', 'ACBus')",
       "rank": 1,
-      "row_sql": "INSERT INTO balancing_topologies (id, name, area, base_voltage, number, available, bustype, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
+      "row_sql": "INSERT INTO ac_buses (id, name, area, base_voltage, number, available, bustype, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
-      "table": "balancing_topologies"
+      "table": "ac_buses"
     },
     "AggregateTransportTechnology": {
       "attributes": [],
@@ -389,11 +389,11 @@
           "path": "load_zone"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'DCBus')",
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'dc_buses', 'DCBus')",
       "rank": 1,
-      "row_sql": "INSERT INTO balancing_topologies (id, name, area, base_voltage, number, available, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
+      "row_sql": "INSERT INTO dc_buses (id, name, area, base_voltage, number, available, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
-      "table": "balancing_topologies"
+      "table": "dc_buses"
     },
     "DemandRequirement": {
       "attributes": [
@@ -1951,7 +1951,7 @@
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'LoadZone')",
-      "rank": 1,
+      "rank": 0,
       "row_sql": "INSERT INTO balancing_topologies (id, name) VALUES (?, ?)",
       "skip": [
         "power_units"

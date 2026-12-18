@@ -547,8 +547,8 @@ CREATE TABLE thermal_generators (
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL DEFAULT 'OT' CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
     fuel TEXT NOT NULL DEFAULT 'OTHER' CHECK (fuel IN ('ANTHRACITE_COAL', 'BITUMINOUS_COAL', 'LIGNITE_COAL', 'SUBBITUMINOUS_COAL', 'WASTE_COAL', 'REFINED_COAL', 'SYNTHESIS_GAS_COAL', 'DISTILLATE_FUEL_OIL', 'JET_FUEL', 'KEROSENE', 'PETROLEUM_COKE', 'RESIDUAL_FUEL_OIL', 'PROPANE', 'SYNTHESIS_GAS_PETROLEUM_COKE', 'WASTE_OIL', 'BLAST_FURNACE_GAS', 'NATURAL_GAS', 'OTHER_GAS', 'AG_BYPRODUCT', 'MUNICIPAL_WASTE', 'OTHER_BIOMASS_SOLIDS', 'WOOD_WASTE_SOLIDS', 'OTHER_BIOMASS_LIQUIDS', 'SLUDGE_WASTE', 'BLACK_LIQUOR', 'WOOD_WASTE_LIQUIDS', 'LANDFILL_GAS', 'OTHER_BIOMASS_GAS', 'NUCLEAR', 'WASTE_HEAT', 'TIRE_DERIVED_FUEL', 'COAL', 'GEOTHERMAL', 'OTHER')) REFERENCES fuels(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -581,8 +581,8 @@ CREATE TABLE renewable_generators (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -609,8 +609,8 @@ CREATE TABLE hydro_generators (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL DEFAULT 'HY' CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -648,8 +648,8 @@ CREATE TABLE storage_units (
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
     storage_technology_type TEXT NOT NULL CHECK (storage_technology_type IN ('PTES', 'LIB', 'LAB', 'FLWB', 'SIB', 'ZIB', 'HGS', 'LAES', 'OTHER_CHEM', 'OTHER_MECH', 'OTHER_THERM')) REFERENCES storage_technology_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -708,7 +708,7 @@ DROP TABLE IF EXISTS loads;
 CREATE TABLE loads (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
@@ -900,7 +900,7 @@ CREATE TABLE transformer_circuits (
     x REAL NOT NULL DEFAULT 0.0,
     parameter_units TEXT NOT NULL DEFAULT 'COMPONENT_BASE' CHECK (parameter_units IN ('NATURAL_UNITS', 'COMPONENT_BASE')),
     control_objective TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (control_objective IN ('UNDEFINED', 'VOLTAGE_DISABLED', 'REACTIVE_POWER_FLOW_DISABLED', 'ACTIVE_POWER_FLOW_DISABLED', 'CONTROL_OF_DC_LINE_DISABLED', 'ASYMMETRIC_ACTIVE_POWER_FLOW_DISABLED', 'FIXED', 'VOLTAGE', 'REACTIVE_POWER_FLOW', 'ACTIVE_POWER_FLOW', 'CONTROL_OF_DC_LINE', 'ASYMMETRIC_ACTIVE_POWER_FLOW')),
-    regulated_bus INTEGER NULL REFERENCES balancing_topologies (id),
+    regulated_bus INTEGER NULL REFERENCES ac_buses (id),
     regulated_bus_orientation TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (regulated_bus_orientation IN ('UNDEFINED', 'FROM', 'TO')),
     number_of_tap_positions INTEGER NOT NULL DEFAULT 33,
     rating REAL NOT NULL CHECK (rating >= 0),
@@ -950,7 +950,7 @@ CREATE TABLE three_winding_transformers (
     primary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
     secondary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
     tertiary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
-    star_bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    star_bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     r_12 REAL NULL,
     x_12 REAL NULL,
     r_23 REAL NULL,
@@ -1029,8 +1029,8 @@ DROP TABLE IF EXISTS synchronous_condensers;
 CREATE TABLE synchronous_condensers (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     control_mode TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (control_mode IN ('UNDEFINED', 'FIXED', 'VOLTAGE', 'REACTIVE_PLANT', 'REACTIVE_VSC', 'REACTIVE_FACTS')),
     reactive_power_setpoint REAL NULL,
@@ -1055,7 +1055,7 @@ DROP TABLE IF EXISTS fixed_admittance;
 CREATE TABLE fixed_admittance (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     y_g REAL NOT NULL DEFAULT 0.0,
     y_b REAL NOT NULL DEFAULT 0.0,
@@ -1074,8 +1074,8 @@ DROP TABLE IF EXISTS switched_admittance;
 CREATE TABLE switched_admittance (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     admittance_units TEXT NOT NULL DEFAULT 'COMPONENT_MVAR' CHECK (admittance_units IN ('NATURAL_UNITS', 'COMPONENT_MVAR')),
     Y_increase TEXT NULL CHECK (json_valid(Y_increase)),
@@ -1101,8 +1101,8 @@ DROP TABLE IF EXISTS sources;
 CREATE TABLE sources (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     base_voltage REAL NULL CHECK (base_voltage > 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
@@ -1132,9 +1132,9 @@ DROP TABLE IF EXISTS interconnecting_converters;
 CREATE TABLE interconnecting_converters (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
-    dc_bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
+    dc_bus INTEGER NOT NULL REFERENCES dc_buses (id) ON DELETE CASCADE,
     dc_control TEXT NOT NULL CHECK (dc_control IN ('UNDEFINED', 'DC_POWER', 'DC_VOLTAGE', 'DC_VOLTAGE_DROOP')),
     ac_control TEXT NOT NULL CHECK (ac_control IN ('UNDEFINED', 'AC_REACTIVE_POWER', 'AC_POWER_FACTOR', 'AC_VOLTAGE')),
     base_power REAL NOT NULL CHECK (base_power > 0),
@@ -1163,8 +1163,8 @@ DROP TABLE IF EXISTS facts_control_devices;
 CREATE TABLE facts_control_devices (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     max_reactive_power REAL NOT NULL DEFAULT 9999.0 CHECK (max_reactive_power >= 0),
@@ -1176,30 +1176,57 @@ CREATE TABLE facts_control_devices (
 CREATE INDEX idx_facts_control_devices_bus ON facts_control_devices (bus);
 CREATE INDEX idx_facts_control_devices_remote_regulated_bus ON facts_control_devices (remote_regulated_bus);
 
--- Balancing topologies for the system: buses (ACBus, DCBus) or larger aggregated
--- regions (LoadZone). load_zone and area reference other rows. load_zone is a
--- same-table reference, so its FK is deferred: a bus row may precede its zone row.
--- voltage_setpoint and voltage_limits are pu of base_voltage on an ACBus and kV on
--- a DCBus. No same-row column tells the two apart, so neither has a unit convention.
--- Components: ACBus, DCBus, LoadZone
+-- Balancing topologies that aggregate buses: load zones (LoadZone). AC buses are
+-- in ac_buses and DC buses are in dc_buses.
+-- Components: LoadZone
 -- Attributes: peak_active_power, peak_reactive_power, base_power
 -- Not stored: power_units
 DROP TABLE IF EXISTS balancing_topologies;
 CREATE TABLE balancing_topologies (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
+    description TEXT NULL
+) STRICT;
+
+-- AC buses (ACBus). voltage_setpoint and voltage_limits are pu of base_voltage.
+-- load_zone is deferred, so a bus row may precede its zone row.
+-- Components: ACBus
+DROP TABLE IF EXISTS ac_buses;
+CREATE TABLE ac_buses (
+    id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
+    name TEXT NOT NULL UNIQUE,
     area INTEGER NULL REFERENCES planning_regions (id) ON DELETE SET NULL,
     description TEXT NULL,
     base_voltage REAL NULL CHECK (base_voltage > 0),
-    number INTEGER NULL,
-    available INTEGER NULL DEFAULT 1 CHECK (available IN (0, 1)),
+    number INTEGER NOT NULL,
+    available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     bustype TEXT NULL CHECK (bustype IN ('PQ', 'PV', 'REF', 'ISOLATED', 'SLACK')),
     voltage_setpoint REAL NULL CHECK (voltage_setpoint > 0),
     voltage_limits TEXT NULL CHECK (json_valid(voltage_limits)),
     load_zone INTEGER NULL REFERENCES balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-CREATE INDEX idx_balancing_topologies_area ON balancing_topologies (area);
-CREATE INDEX idx_balancing_topologies_load_zone ON balancing_topologies (load_zone);
+CREATE INDEX idx_ac_buses_area ON ac_buses (area);
+CREATE INDEX idx_ac_buses_load_zone ON ac_buses (load_zone);
+
+-- DC buses (DCBus), the is_dc = 1 side of the network. voltage_setpoint and
+-- voltage_limits are in kV.
+-- load_zone is deferred, so a bus row may precede its zone row.
+-- Components: DCBus
+DROP TABLE IF EXISTS dc_buses;
+CREATE TABLE dc_buses (
+    id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
+    name TEXT NOT NULL UNIQUE,
+    area INTEGER NULL REFERENCES planning_regions (id) ON DELETE SET NULL,
+    description TEXT NULL,
+    base_voltage REAL NULL CHECK (base_voltage > 0),
+    number REAL NOT NULL,
+    available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
+    voltage_setpoint REAL NULL CHECK (voltage_setpoint > 0),
+    voltage_limits TEXT NULL CHECK (json_valid(voltage_limits)),
+    load_zone INTEGER NULL REFERENCES balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
+) STRICT;
+CREATE INDEX idx_dc_buses_area ON dc_buses (area);
+CREATE INDEX idx_dc_buses_load_zone ON dc_buses (load_zone);
 
 -- Investment technology options for expansion problems
 -- Components: SupplyTechnology
@@ -1518,14 +1545,14 @@ VALUES
 -- The table of each entity type, for the entities triggers.
 INSERT INTO entity_type_tables (entity_type, entity_table)
 VALUES
-    ('ACBus', 'balancing_topologies'),
+    ('ACBus', 'ac_buses'),
     ('AggregateTransportTechnology', 'transport_technologies'),
     ('Arc', 'arcs'),
     ('Area', 'planning_regions'),
     ('AreaInterchange', 'transmission_interchanges'),
     ('CombinedCycleBlock', 'plants'),
     ('CombinedCycleFractional', 'plants'),
-    ('DCBus', 'balancing_topologies'),
+    ('DCBus', 'dc_buses'),
     ('DataSource', 'supplemental_attributes'),
     ('DemandRequirement', 'demand_technologies'),
     ('DiscreteControlledACBranch', 'discrete_controlled_ac_branches'),

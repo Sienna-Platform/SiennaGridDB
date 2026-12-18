@@ -572,6 +572,48 @@ SELECT
 
 END;
 
+CREATE TRIGGER IF NOT EXISTS check_ac_buses_entity_exists BEFORE
+INSERT
+    ON ac_buses
+    WHEN NOT EXISTS (
+        SELECT
+            1
+        FROM
+            entities
+        WHERE
+            id = NEW.id
+            AND entity_table = 'ac_buses'
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'ac_buses.id must exist in entities with entity_table ac_buses before insert'
+    );
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS check_dc_buses_entity_exists BEFORE
+INSERT
+    ON dc_buses
+    WHEN NOT EXISTS (
+        SELECT
+            1
+        FROM
+            entities
+        WHERE
+            id = NEW.id
+            AND entity_table = 'dc_buses'
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'dc_buses.id must exist in entities with entity_table dc_buses before insert'
+    );
+
+END;
+
 CREATE TRIGGER IF NOT EXISTS check_supply_technologies_entity_exists BEFORE
 INSERT
     ON supply_technologies
@@ -1072,6 +1114,32 @@ SELECT
 
 END;
 
+CREATE TRIGGER IF NOT EXISTS prevent_ac_buses_id_update BEFORE
+UPDATE
+    OF id ON ac_buses
+    WHEN NEW.id IS NOT OLD.id
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'ac_buses.id cannot change; delete the row and insert it again'
+    );
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS prevent_dc_buses_id_update BEFORE
+UPDATE
+    OF id ON dc_buses
+    WHEN NEW.id IS NOT OLD.id
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'dc_buses.id cannot change; delete the row and insert it again'
+    );
+
+END;
+
 CREATE TRIGGER IF NOT EXISTS prevent_supply_technologies_id_update BEFORE
 UPDATE
     OF id ON supply_technologies
@@ -1453,6 +1521,28 @@ END;
 CREATE TRIGGER IF NOT EXISTS delete_balancing_topologies_entity
 AFTER
     DELETE ON balancing_topologies FOR EACH ROW
+BEGIN
+DELETE FROM
+    entities
+WHERE
+    id = OLD.id;
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS delete_ac_buses_entity
+AFTER
+    DELETE ON ac_buses FOR EACH ROW
+BEGIN
+DELETE FROM
+    entities
+WHERE
+    id = OLD.id;
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS delete_dc_buses_entity
+AFTER
+    DELETE ON dc_buses FOR EACH ROW
 BEGIN
 DELETE FROM
     entities
@@ -2591,6 +2681,90 @@ SELECT
 
 END;
 
+CREATE TRIGGER IF NOT EXISTS check_ac_buses_name_owner_insert BEFORE
+INSERT
+    ON ac_buses
+    WHEN EXISTS (
+        SELECT
+            1
+        FROM
+            ac_buses
+        WHERE
+            name = NEW.name
+            AND id IS NOT NEW.id
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'UNIQUE constraint failed: ac_buses.name is used by another row'
+    );
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS check_ac_buses_name_owner_update BEFORE
+UPDATE
+    OF name ON ac_buses
+    WHEN EXISTS (
+        SELECT
+            1
+        FROM
+            ac_buses
+        WHERE
+            name = NEW.name
+            AND id IS NOT NEW.id
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'UNIQUE constraint failed: ac_buses.name is used by another row'
+    );
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS check_dc_buses_name_owner_insert BEFORE
+INSERT
+    ON dc_buses
+    WHEN EXISTS (
+        SELECT
+            1
+        FROM
+            dc_buses
+        WHERE
+            name = NEW.name
+            AND id IS NOT NEW.id
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'UNIQUE constraint failed: dc_buses.name is used by another row'
+    );
+
+END;
+
+CREATE TRIGGER IF NOT EXISTS check_dc_buses_name_owner_update BEFORE
+UPDATE
+    OF name ON dc_buses
+    WHEN EXISTS (
+        SELECT
+            1
+        FROM
+            dc_buses
+        WHERE
+            name = NEW.name
+            AND id IS NOT NEW.id
+    )
+BEGIN
+SELECT
+    RAISE(
+        ABORT,
+        'UNIQUE constraint failed: dc_buses.name is used by another row'
+    );
+
+END;
+
 CREATE TRIGGER IF NOT EXISTS check_supply_technologies_name_owner_insert BEFORE
 INSERT
     ON supply_technologies
@@ -3710,8 +3884,8 @@ SELECT
 
 END;
 
-CREATE TRIGGER IF NOT EXISTS restrict_balancing_topologies_delete_two_terminal_hvdc_lines_remote_regulated_bus_from BEFORE
-DELETE ON balancing_topologies
+CREATE TRIGGER IF NOT EXISTS restrict_ac_buses_delete_two_terminal_hvdc_lines_remote_regulated_bus_from BEFORE
+DELETE ON ac_buses
     WHEN EXISTS (
         SELECT
             1
@@ -3727,7 +3901,7 @@ BEGIN
 SELECT
     RAISE(
         ABORT,
-        'balancing_topologies row is listed in two_terminal_hvdc_lines.remote_regulated_bus_from; remove it from the list first'
+        'ac_buses row is listed in two_terminal_hvdc_lines.remote_regulated_bus_from; remove it from the list first'
     );
 
 END;
@@ -3750,14 +3924,14 @@ INSERT
                     entities e
                 WHERE
                     e.id = j.value
-                    AND e.entity_table = 'balancing_topologies'
+                    AND e.entity_table = 'ac_buses'
             )
     )
 BEGIN
 SELECT
     RAISE(
         ABORT,
-        'two_terminal_hvdc_lines.remote_regulated_bus_from lists an id that is not a balancing_topologies row'
+        'two_terminal_hvdc_lines.remote_regulated_bus_from lists an id that is not a ac_buses row'
     );
 
 END;
@@ -3780,20 +3954,20 @@ UPDATE
                     entities e
                 WHERE
                     e.id = j.value
-                    AND e.entity_table = 'balancing_topologies'
+                    AND e.entity_table = 'ac_buses'
             )
     )
 BEGIN
 SELECT
     RAISE(
         ABORT,
-        'two_terminal_hvdc_lines.remote_regulated_bus_from lists an id that is not a balancing_topologies row'
+        'two_terminal_hvdc_lines.remote_regulated_bus_from lists an id that is not a ac_buses row'
     );
 
 END;
 
-CREATE TRIGGER IF NOT EXISTS restrict_balancing_topologies_delete_two_terminal_hvdc_lines_remote_regulated_bus_to BEFORE
-DELETE ON balancing_topologies
+CREATE TRIGGER IF NOT EXISTS restrict_ac_buses_delete_two_terminal_hvdc_lines_remote_regulated_bus_to BEFORE
+DELETE ON ac_buses
     WHEN EXISTS (
         SELECT
             1
@@ -3809,7 +3983,7 @@ BEGIN
 SELECT
     RAISE(
         ABORT,
-        'balancing_topologies row is listed in two_terminal_hvdc_lines.remote_regulated_bus_to; remove it from the list first'
+        'ac_buses row is listed in two_terminal_hvdc_lines.remote_regulated_bus_to; remove it from the list first'
     );
 
 END;
@@ -3832,14 +4006,14 @@ INSERT
                     entities e
                 WHERE
                     e.id = j.value
-                    AND e.entity_table = 'balancing_topologies'
+                    AND e.entity_table = 'ac_buses'
             )
     )
 BEGIN
 SELECT
     RAISE(
         ABORT,
-        'two_terminal_hvdc_lines.remote_regulated_bus_to lists an id that is not a balancing_topologies row'
+        'two_terminal_hvdc_lines.remote_regulated_bus_to lists an id that is not a ac_buses row'
     );
 
 END;
@@ -3862,14 +4036,14 @@ UPDATE
                     entities e
                 WHERE
                     e.id = j.value
-                    AND e.entity_table = 'balancing_topologies'
+                    AND e.entity_table = 'ac_buses'
             )
     )
 BEGIN
 SELECT
     RAISE(
         ABORT,
-        'two_terminal_hvdc_lines.remote_regulated_bus_to lists an id that is not a balancing_topologies row'
+        'two_terminal_hvdc_lines.remote_regulated_bus_to lists an id that is not a ac_buses row'
     );
 
 END;

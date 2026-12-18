@@ -231,7 +231,7 @@ if HAS_GOLDEN
                 @test_throws InsertError insert_component!(db, "ACBus", bus)
                 @test count_rows(db, "entities") == 0
                 insert_component!(db, "ACBus", lone_bus(golden()))
-                @test count_rows(db, "balancing_topologies") == 1
+                @test count_rows(db, "ac_buses") == 1
             end
         end
     end

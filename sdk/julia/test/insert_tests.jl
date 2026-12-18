@@ -435,7 +435,7 @@ if HAS_GOLDEN
                 row = first(
                     DBInterface.execute(
                         db,
-                        "SELECT base_voltage FROM balancing_topologies",
+                        "SELECT base_voltage FROM ac_buses",
                     ),
                 )
                 @test ismissing(row[1])

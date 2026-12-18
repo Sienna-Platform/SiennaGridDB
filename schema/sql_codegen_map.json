@@ -46,8 +46,8 @@
         "name": {},
         "prime_mover_type": {"references": "prime_mover_types(name)"},
         "fuel": {"references": "fuels(name)"},
-        "bus": {"column": "balancing_topology", "references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
+        "bus": {"column": "balancing_topology", "references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
         "rating": {"checks": ["rating >= 0"]},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
@@ -78,8 +78,8 @@
         "id": {},
         "name": {},
         "prime_mover_type": {"references": "prime_mover_types(name)"},
-        "bus": {"column": "balancing_topology", "references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
+        "bus": {"column": "balancing_topology", "references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
         "rating": {"checks": ["rating >= 0"]},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
@@ -103,8 +103,8 @@
         "id": {},
         "name": {},
         "prime_mover_type": {"default": "HY", "references": "prime_mover_types(name)"},
-        "bus": {"column": "balancing_topology", "references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
+        "bus": {"column": "balancing_topology", "references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
         "rating": {"checks": ["rating >= 0"]},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
@@ -142,8 +142,8 @@
         "name": {},
         "prime_mover_type": {"references": "prime_mover_types(name)"},
         "storage_technology_type": {"references": "storage_technology_types(name)"},
-        "bus": {"column": "balancing_topology", "references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
+        "bus": {"column": "balancing_topology", "references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> balancing_topology"]},
         "rating": {"checks": ["rating >= 0"]},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
@@ -196,7 +196,7 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"column": "balancing_topology", "references": "balancing_topologies (id) ON DELETE CASCADE"},
+        "bus": {"column": "balancing_topology", "references": "ac_buses (id) ON DELETE CASCADE"},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
         "available": {"default": 1},
@@ -234,10 +234,10 @@
         "ste_rating": {"sql": "REAL NULL CHECK (ste_rating >= 0)"},
         "lte_rating": {"sql": "REAL NULL CHECK (lte_rating >= 0)"},
         "line_length": {"sql": "REAL NULL CHECK (line_length >= 0)"},
-        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "b": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "g": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
+        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "b": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "g": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
         "parameter_units": {},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
@@ -262,8 +262,8 @@
         "id": {},
         "name": {},
         "arc": {"column": "arc_id", "references": "arcs (id) ON DELETE CASCADE"},
-        "r": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
+        "r": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
         "available": {"default": 1},
@@ -346,8 +346,8 @@
         "name": {},
         "arc": {"column": "arc_id", "references": "arcs (id) ON DELETE CASCADE"},
         "rating": {"column": "continuous_rating", "checks": ["continuous_rating >= 0"]},
-        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
+        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
         "bypassed": {"default": 0},
         "parameter_units": {},
         "base_power": {"checks": ["base_power > 0"]},
@@ -371,8 +371,8 @@
         "id": {},
         "name": {},
         "arc": {"column": "arc_id", "references": "arcs (id) ON DELETE CASCADE"},
-        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
-        "x": {"checks": ["x >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->balancing_topologies.base_voltage"}},
+        "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
+        "x": {"checks": ["x >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
         "rating": {"checks": ["rating >= 0"]},
         "rating_b": {"checks": ["rating_b >= 0"]},
         "rating_c": {"checks": ["rating_c >= 0"]},
@@ -404,7 +404,7 @@
         "x": {"unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "base_voltage_primary"}},
         "parameter_units": {},
         "control_objective": {},
-        "regulated_bus": {"references": "balancing_topologies (id)"},
+        "regulated_bus": {"references": "ac_buses (id)"},
         "regulated_bus_orientation": {},
         "number_of_tap_positions": {},
         "rating": {"checks": ["rating >= 0"]},
@@ -455,7 +455,7 @@
         "primary_circuit": {"references": "transformer_circuits (id) ON DELETE CASCADE"},
         "secondary_circuit": {"references": "transformer_circuits (id) ON DELETE CASCADE"},
         "tertiary_circuit": {"references": "transformer_circuits (id) ON DELETE CASCADE"},
-        "star_bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
+        "star_bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
         "r_12": {"unit_base": {"base_power_ref": "base_power_12", "base_voltage_ref": "primary_circuit->transformer_circuits.base_voltage_primary"}},
         "x_12": {"unit_base": {"base_power_ref": "base_power_12", "base_voltage_ref": "primary_circuit->transformer_circuits.base_voltage_primary"}},
         "r_23": {"unit_base": {"base_power_ref": "base_power_23", "base_voltage_ref": "primary_circuit->transformer_circuits.base_voltage_primary"}},
@@ -500,7 +500,7 @@
         "operational_flow_limit": {}
       },
       "attribute_channel": ["active_power_setpoint", "loss", "r", "power_transfer_setpoint", "current_transfer_setpoint", "scheduled_dc_voltage", "rectifier_bridges", "rectifier_delay_angle_limits", "rectifier_rc", "rectifier_xc", "rectifier_base_voltage", "inverter_bridges", "inverter_extinction_angle_limits", "inverter_rc", "inverter_xc", "inverter_base_voltage", "control_mode", "switch_mode_voltage", "compounding_resistance", "min_compounding_voltage", "rectifier_transformer_ratio", "rectifier_tap_setting", "rectifier_tap_limits", "rectifier_tap_step", "rectifier_capacitor_reactance", "inverter_transformer_ratio", "inverter_tap_setting", "inverter_tap_limits", "inverter_tap_step", "inverter_capacitor_reactance", "g", "reactive_power_setpoint_from", "dc_control_from", "ac_control_from", "dc_power_setpoint_from", "dc_voltage_setpoint_from", "power_factor_setpoint_from", "rated_ac_voltage_from", "converter_loss_from", "max_dc_current_from", "power_factor_weighting_fraction_from", "voltage_limits_from", "dc_voltage_droop_from", "reactive_power_setpoint_to", "dc_control_to", "ac_control_to", "dc_power_setpoint_to", "dc_voltage_setpoint_to", "power_factor_setpoint_to", "rated_ac_voltage_to", "converter_loss_to", "max_dc_current_to", "power_factor_weighting_fraction_to", "voltage_limits_to", "dc_voltage_droop_to", "rated_dc_voltage", "remote_regulated_bus_from", "remote_regulated_bus_to"],
-      "attribute_references": {"remote_regulated_bus_from": "balancing_topologies", "remote_regulated_bus_to": "balancing_topologies"}
+      "attribute_references": {"remote_regulated_bus_from": "ac_buses", "remote_regulated_bus_to": "ac_buses"}
     },
     "tmodel_hvdc_lines": {
       "interface_member": true,
@@ -536,8 +536,8 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> bus"]},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> bus"]},
         "available": {"default": 1},
         "control_mode": {},
         "reactive_power_setpoint": {},
@@ -560,7 +560,7 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
         "available": {"default": 1},
         "y_g": {"sql": "REAL NOT NULL DEFAULT 0.0"},
         "y_b": {"sql": "REAL NOT NULL DEFAULT 0.0"},
@@ -580,8 +580,8 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> bus"]},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> bus"]},
         "available": {"default": 1},
         "admittance_units": {},
         "Y_increase": {},
@@ -589,7 +589,7 @@
         "number_of_steps": {},
         "admittance_setting": {},
         "control_mode": {},
-        "voltage_limits": {"unit_base": {"base_voltage_ref": "bus->balancing_topologies.base_voltage"}},
+        "voltage_limits": {"unit_base": {"base_voltage_ref": "bus->ac_buses.base_voltage"}},
         "reactive_power_range_limits": {}
       },
       "skip": ["dynamic_injector"]
@@ -606,8 +606,8 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> bus"]},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> bus"]},
         "available": {"default": 1},
         "base_voltage": {"checks": ["base_voltage > 0"]},
         "base_power": {"checks": ["base_power > 0"]},
@@ -635,9 +635,9 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> bus"]},
-        "dc_bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> bus"]},
+        "dc_bus": {"references": "dc_buses (id) ON DELETE CASCADE"},
         "dc_control": {},
         "ac_control": {},
         "base_power": {"checks": ["base_power > 0"]},
@@ -665,8 +665,8 @@
       "columns": {
         "id": {},
         "name": {},
-        "bus": {"references": "balancing_topologies (id) ON DELETE CASCADE"},
-        "remote_regulated_bus": {"references": "balancing_topologies (id)", "checks": ["remote_regulated_bus <> bus"]},
+        "bus": {"references": "ac_buses (id) ON DELETE CASCADE"},
+        "remote_regulated_bus": {"references": "ac_buses (id)", "checks": ["remote_regulated_bus <> bus"]},
         "base_power": {"checks": ["base_power > 0"]},
         "power_units": {},
         "max_reactive_power": {"checks": ["max_reactive_power >= 0"]},
@@ -679,11 +679,21 @@
     },
     "balancing_topologies": {
       "comment": [
-        "Balancing topologies for the system: buses (ACBus, DCBus) or larger aggregated",
-        "regions (LoadZone). load_zone and area reference other rows. load_zone is a",
-        "same-table reference, so its FK is deferred: a bus row may precede its zone row.",
-        "voltage_setpoint and voltage_limits are pu of base_voltage on an ACBus and kV on",
-        "a DCBus. No same-row column tells the two apart, so neither has a unit convention."
+        "Balancing topologies that aggregate buses: load zones (LoadZone). AC buses are",
+        "in ac_buses and DC buses are in dc_buses."
+      ],
+      "columns": {
+        "id": {},
+        "name": {},
+        "description": {"sql": "TEXT NULL"}
+      },
+      "attribute_channel": ["peak_active_power", "peak_reactive_power", "base_power"],
+      "skip": ["power_units"]
+    },
+    "ac_buses": {
+      "comment": [
+        "AC buses (ACBus). voltage_setpoint and voltage_limits are pu of base_voltage.",
+        "load_zone is deferred, so a bus row may precede its zone row."
       ],
       "columns": {
         "id": {},
@@ -694,12 +704,29 @@
         "number": {},
         "available": {"default": 1},
         "bustype": {},
-        "voltage_setpoint": {"checks": ["voltage_setpoint > 0"], "hand_units": true},
-        "voltage_limits": {"hand_units": true},
+        "voltage_setpoint": {"checks": ["voltage_setpoint > 0"]},
+        "voltage_limits": {},
         "load_zone": {"references": "balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED"}
-      },
-      "attribute_channel": ["peak_active_power", "peak_reactive_power", "base_power"],
-      "skip": ["power_units"]
+      }
+    },
+    "dc_buses": {
+      "comment": [
+        "DC buses (DCBus), the is_dc = 1 side of the network. voltage_setpoint and",
+        "voltage_limits are in kV.",
+        "load_zone is deferred, so a bus row may precede its zone row."
+      ],
+      "columns": {
+        "id": {},
+        "name": {},
+        "area": {"references": "planning_regions (id) ON DELETE SET NULL"},
+        "description": {"sql": "TEXT NULL"},
+        "base_voltage": {"checks": ["base_voltage > 0"]},
+        "number": {},
+        "available": {"default": 1},
+        "voltage_setpoint": {"checks": ["voltage_setpoint > 0"]},
+        "voltage_limits": {},
+        "load_zone": {"references": "balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED"}
+      }
     },
     "supply_technologies": {
       "comment": [

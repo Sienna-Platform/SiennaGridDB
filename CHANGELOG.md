@@ -31,8 +31,7 @@ does not read at 0.6.0: build it again from a 0.6 document.
     `reactive_power_setpoint_to`.
 - Removed the solved state: `active_power_flow` and `reactive_power_flow` on
   `transmission_lines`, `generic_arc_impedances`, `series_compensators`,
-  `transformer_circuits` and `tmodel_hvdc_lines`; `balancing_topologies.angle` and
-  `magnitude`; `interconnecting_converters.active_power` and `dc_voltage_setpoint`;
+  `transformer_circuits` and `tmodel_hvdc_lines`; the bus `angle` and `magnitude`; `interconnecting_converters.active_power` and `dc_voltage_setpoint`;
   `facts_control_devices.reactive_power_required`; and the attributes `dc_current`,
   `rectifier_delay_angle` and `inverter_extinction_angle`.
 - `two_terminal_hvdc_lines.active_power_flow` is removed. The generic line's
@@ -51,9 +50,15 @@ does not read at 0.6.0: build it again from a 0.6 document.
   of the view is now unique.
 - The `inflow`, `outflow` and `spillage_limits` of a `HEAD` reservoir are in `m3/s` (was
   `m/s`).
-- `balancing_topologies.voltage_setpoint` and `voltage_limits` have no unit convention. They
-  are pu of `base_voltage` on an `ACBus` and kV on a `DCBus`, and no column of the row tells the
-  two apart.
+- AC buses and DC buses have their own tables: `ac_buses` (`ACBus`) and `dc_buses` (`DCBus`).
+  `balancing_topologies` keeps only `LoadZone`. The `voltage_setpoint` and `voltage_limits`
+  conventions are pu of `base_voltage` on `ac_buses` and kV on `dc_buses`. `number` is
+  `NOT NULL` on both bus tables.
+- Each bus foreign key references the table of its bus type: `dc_bus` references `dc_buses`,
+  and the other bus columns (`balancing_topology`, `remote_regulated_bus`, `regulated_bus`,
+  `star_bus`, and the VSC `remote_regulated_bus_from` and `remote_regulated_bus_to`)
+  reference `ac_buses`. A device row can no longer name a DC bus or a load zone as its AC
+  bus.
 - `dangling_time_series_references` no longer reads `fuel_cost_time_series`. An
   `energy_input_cost` time series is an `association_id`.
 

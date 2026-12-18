@@ -23,7 +23,7 @@ from conftest import SCHEMA_DIR, SCRIPTS_DIR, load_schemas_json, make_entity
 # Expected seed row counts (current sealed state).
 EXPECTED_QUANTITY_TYPES = 45
 EXPECTED_ALLOWED_UNITS = 77
-EXPECTED_UNIT_CONVENTIONS = 541
+EXPECTED_UNIT_CONVENTIONS = 546
 
 VERIFY_SCRIPT = SCRIPTS_DIR / "verify_unit_registry.py"
 REGISTRY_SQL = SCHEMA_DIR / "unit_registry.sql"
@@ -56,9 +56,8 @@ COMPLETENESS_ALLOWLIST = {
     ("transmission_interfaces", "violation_penalty"),
     # StorageCapitalCost.interconnection_cost has no unit annotation in the schemas
     ("storage_technologies", "interconnection_cost"),
-    # pu of base_voltage on an ACBus, kV on a DCBus; no same-row column tells
-    # the two apart, so no convention can hold both (see sql_codegen_map.json)
-    ("balancing_topologies", "voltage_setpoint"),
+    # DCBus.number is an identifier, typed "number" in the schemas ("integer" on ACBus)
+    ("dc_buses", "number"),
 }
 
 
@@ -647,12 +646,12 @@ def _insert_line(conn, entity_id, r=0.1, x=0.2, parameter_units=None):
     # arc endpoints must be topology-type entities (is_topology = 1).
     conn.execute("INSERT OR IGNORE INTO entity_types(name, is_topology) VALUES ('bus', 1)")
     conn.execute(
-        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'balancing_topologies')"
+        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'ac_buses')"
     )
     for eid in (from_eid, to_eid):
         conn.execute(
             "INSERT INTO entities(id, entity_table, entity_type) "
-            "VALUES (?, 'balancing_topologies', 'bus')",
+            "VALUES (?, 'ac_buses', 'bus')",
             (eid,),
         )
     conn.execute(
@@ -746,9 +745,9 @@ def _thermal_operation_cost(variable_operation_cost):
 
 
 def _setup_topology(conn, topo_id=1):
-    """Create a balancing_topology (id ``topo_id``) generators can reference."""
-    make_entity(conn, topo_id, entity_table="balancing_topologies", entity_type="topo")
-    conn.execute("INSERT INTO balancing_topologies(id, name) VALUES (?, 'bt')", (topo_id,))
+    """Create an AC bus (id ``topo_id``) generators can reference."""
+    make_entity(conn, topo_id, entity_table="ac_buses", entity_type="topo")
+    conn.execute("INSERT INTO ac_buses(id, name, number) VALUES (?, 'bt', 1)", (topo_id,))
     return topo_id
 
 
@@ -1469,7 +1468,7 @@ def _resolves_ref(conn, table, ref):
     entities-subtype (id REFERENCES entities(id)) -- the table-per-type
     pattern arcs.from_id/to_id use (they FK to entities; the concrete subtype
     is resolved by entity_type/application convention, not a row-level FK to
-    the concrete table, e.g. arc endpoints are always balancing_topologies in
+    the concrete table, e.g. arc endpoints are always ac_buses or dc_buses in
     practice but the FK itself only promises "some entity"). The final
     segment names the base column itself, which must exist as a real column
     (no FK requirement) on the last table in the chain.
@@ -1572,12 +1571,14 @@ UNIT_BASIS_TABLES = _discover_parameter_units_tables()
 
 def _provision_bus(conn, bus_id, is_dc=0):
     entity_type = "DCBus" if is_dc else "ACBus"
+    table = "dc_buses" if is_dc else "ac_buses"
     make_entity(
-        conn, bus_id, entity_table="balancing_topologies", entity_type=entity_type,
+        conn, bus_id, entity_table=table, entity_type=entity_type,
         is_topology=1, is_dc=is_dc,
     )
     conn.execute(
-        "INSERT INTO balancing_topologies(id, name) VALUES (?, ?)", (bus_id, f"bus_{bus_id}")
+        f"INSERT INTO {table}(id, name, number) VALUES (?, ?, ?)",
+        (bus_id, f"bus_{bus_id}", bus_id),
     )
     return bus_id
 
