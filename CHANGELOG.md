@@ -41,11 +41,14 @@ does not read at 0.6.0: build it again from a 0.6 document.
   `plants`, with their members in `plant_associations`. `HybridSystem` is removed.
 - `FuelCurve` is `EnergyInputCurve`. The `operation_cost` CHECKs on `thermal_generators` and
   `hydro_generators` accept `variable_cost_type` `ENERGY_INPUT` (was `FUEL`), and an
-  `EnergyInputCurve` must have an `energy_input_cost`: a number or a time series reference.
+  `EnergyInputCurve` must have an `energy_input_cost`: a number, or an object with an integer
+  `association_id`. The CHECKs reject all other shapes.
 - The `production_cost` conventions of an `EnergyInputCurve` use `energy_input_units` as the
   second discriminator. `INPUT_OUTPUT` registers `MMBtu/h`, `GJ/h` and `L/h`; `INCREMENTAL`
   and `AVERAGE_RATE` register `MMBtu/MWh`. The vocabulary has no `GJ/MWh`, so a GJ heat rate
   has no convention.
+- The `column_units` view shows `discriminator_column_2` and `discriminator_value_2`. Each row
+  of the view is now unique.
 - The `inflow`, `outflow` and `spillage_limits` of a `HEAD` reservoir are in `m3/s` (was
   `m/s`).
 - `balancing_topologies.voltage_setpoint` and `voltage_limits` have no unit convention. They

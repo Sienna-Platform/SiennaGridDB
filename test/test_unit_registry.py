@@ -1879,6 +1879,19 @@ def test_column_units_view_exposes_base_ref_columns(db):
     assert {"base_power_ref", "base_voltage_ref", "base_expression"} <= set(cols)
 
 
+def test_column_units_view_rows_are_unique_on_both_discriminators(db):
+    cols = [row[1] for row in db.execute("PRAGMA table_info(column_units)")]
+    assert {"discriminator_column_2", "discriminator_value_2"} <= set(cols)
+    duplicates = db.execute(
+        """SELECT table_name, column_name, discriminator_value, discriminator_value_2
+           FROM column_units
+           GROUP BY table_name, column_name, discriminator_value, discriminator_value_2,
+                    quantity_kind
+           HAVING count(*) > 1"""
+    ).fetchall()
+    assert duplicates == []
+
+
 def test_column_units_view_row_count_matches_unit_conventions(db):
     """The LEFT JOIN to unit_basis_rules must not drop NATURAL_UNITS (and other
     non-pu) rows, which have no unit_basis_rules match."""

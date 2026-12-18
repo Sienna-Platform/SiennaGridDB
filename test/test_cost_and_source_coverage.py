@@ -409,6 +409,21 @@ def test_energy_input_curve_without_a_price_is_rejected(fresh_db):
         insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=None))
 
 
+@pytest.mark.parametrize(
+    "price", [{"foo": 1}, "4.0", {"association_id": "77"}, [4.0], True]
+)
+def test_energy_input_curve_with_a_malformed_price_is_rejected(fresh_db, price):
+    """The price is a number or a ScalarTimeSeriesReference, nothing else."""
+    bus = make_bus(fresh_db, 1, "bus-1")
+    with pytest.raises(sqlite3.IntegrityError):
+        insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=price))
+
+
+def test_energy_input_curve_with_an_integer_price_is_accepted(fresh_db):
+    bus = make_bus(fresh_db, 1, "bus-1")
+    insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=4))
+
+
 def test_energy_input_curve_with_time_series_price_is_accepted(fresh_db):
     """A time-varying price is a ScalarTimeSeriesReference in energy_input_cost."""
     bus = make_bus(fresh_db, 1, "bus-1")

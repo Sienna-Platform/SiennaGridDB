@@ -132,7 +132,7 @@ them:
 | `allowed_units` | The units permitted for each quantity kind (e.g. `MW` for `ActivePower`). |
 | `unit_conventions` | The column→(quantity_kind, unit) map: one row per physical column, JSON-path "column" (e.g. `operation_cost.fixed`), or attribute-name convention. |
 | `unit_basis_rules` | For each of the 9 quantity kinds that ever carry `pu`, the base expression that resolves it (e.g. `Resistance` → `base_voltage^2/base_power`). |
-| `column_units` (view) | Joins `unit_conventions` with `quantity_kinds` and `unit_basis_rules` to show table, column, unit, quantity, dimension, and base references in one place. |
+| `column_units` (view) | Joins `unit_conventions` with `quantity_kinds` and `unit_basis_rules` to show table, column, unit, quantity, dimension, discriminators, and base references in one place. |
 
 **Columns vs. `attributes`.** `schema/sql_codegen_map.json` places every property of every
 mapped component: a column, an `attributes` row, a split into DB-only columns, or not

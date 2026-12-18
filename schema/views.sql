@@ -47,6 +47,8 @@ SELECT
     qt.dimension,
     uc.discriminator_column,
     uc.discriminator_value,
+    uc.discriminator_column_2,
+    uc.discriminator_value_2,
     uc.description,
     uc.base_power_ref,
     uc.base_voltage_ref,
