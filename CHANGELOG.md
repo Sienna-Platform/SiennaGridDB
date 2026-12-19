@@ -7,7 +7,7 @@ release as MAJOR*10000 + MINOR*100 + PATCH.
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-17
+## [0.6.0] - 2026-12-19
 
 Built from SiennaSchemas v0.6.1. `PRAGMA user_version = 601`. A database built from 0.5.x
 does not read at 0.6.0: build it again from a 0.6 document.
@@ -55,10 +55,12 @@ does not read at 0.6.0: build it again from a 0.6 document.
   conventions are pu of `base_voltage` on `ac_buses` and kV on `dc_buses`. `number` is
   `NOT NULL` on both bus tables.
 - Each bus foreign key references the table of its bus type: `dc_bus` references `dc_buses`,
-  and the other bus columns (`balancing_topology`, `remote_regulated_bus`, `regulated_bus`,
-  `star_bus`, and the VSC `remote_regulated_bus_from` and `remote_regulated_bus_to`)
-  reference `ac_buses`. A device row can no longer name a DC bus or a load zone as its AC
-  bus.
+  and the other bus columns (`balancing_topology`, `remote_regulated_bus`, `regulated_bus`
+  and `star_bus`) reference `ac_buses`. A device row can no longer name a DC bus or a load
+  zone as its AC bus.
+- The VSC attributes `remote_regulated_bus_from` and `remote_regulated_bus_to` of
+  `two_terminal_hvdc_lines` list `ac_buses` ids. Triggers on `attributes`, not foreign keys,
+  reject other ids and block the delete of a listed bus.
 - `dangling_time_series_references` no longer reads `fuel_cost_time_series`. An
   `energy_input_cost` time series is an `association_id`.
 

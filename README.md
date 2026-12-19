@@ -163,7 +163,8 @@ To resolve any column's unit:
    `table_name`/`column_name`.
 2. **If more than one row comes back**, the column is discriminated — each row names a
    `discriminator_column` (e.g. `parameter_units`, `admittance_units`, `power_units`); match it
-   against that same column's value on the row you're reading.
+   against that same column's value on the row you're reading. When a row also names a
+   `discriminator_column_2` (e.g. `production_cost.energy_input_units`), match both values.
 3. **Read the matched row's `unit`.** If it is `pu`, resolve it against the base column on
    the *same row* — `base_power` for power/impedance quantities, `base_voltage` for voltage
    quantities — never a system-wide table.
