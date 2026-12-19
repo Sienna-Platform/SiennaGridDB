@@ -146,14 +146,6 @@
         },
         {
           "encode": "real",
-          "path": "angle"
-        },
-        {
-          "encode": "real",
-          "path": "magnitude"
-        },
-        {
-          "encode": "real",
           "path": "voltage_setpoint"
         },
         {
@@ -165,11 +157,11 @@
           "path": "load_zone"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'ACBus')",
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'ac_buses', 'ACBus')",
       "rank": 1,
-      "row_sql": "INSERT INTO balancing_topologies (id, name, area, base_voltage, number, available, bustype, angle, magnitude, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, ?)",
+      "row_sql": "INSERT INTO ac_buses (id, name, area, base_voltage, number, available, bustype, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
-      "table": "balancing_topologies"
+      "table": "ac_buses"
     },
     "AggregateTransportTechnology": {
       "attributes": [],
@@ -340,7 +332,7 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
+          "path": "scheduled_transfer"
         },
         {
           "encode": "int",
@@ -353,7 +345,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transmission_interchanges', 'AreaInterchange')",
       "rank": 1,
-      "row_sql": "INSERT INTO transmission_interchanges (id, name, max_flow_from, max_flow_to, base_power, power_units, available, active_power_flow, from_area, to_area) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), ?, ?)",
+      "row_sql": "INSERT INTO transmission_interchanges (id, name, max_flow_from, max_flow_to, base_power, power_units, available, scheduled_transfer, from_area, to_area) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "transmission_interchanges"
     },
@@ -386,7 +378,7 @@
         },
         {
           "encode": "real",
-          "path": "magnitude"
+          "path": "voltage_setpoint"
         },
         {
           "encode": "json",
@@ -397,11 +389,11 @@
           "path": "load_zone"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'DCBus')",
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'dc_buses', 'DCBus')",
       "rank": 1,
-      "row_sql": "INSERT INTO balancing_topologies (id, name, area, base_voltage, number, available, magnitude, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
+      "row_sql": "INSERT INTO dc_buses (id, name, area, base_voltage, number, available, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
-      "table": "balancing_topologies"
+      "table": "dc_buses"
     },
     "DemandRequirement": {
       "attributes": [
@@ -559,9 +551,7 @@
       "rank": 1,
       "row_sql": "INSERT INTO discrete_controlled_ac_branches (id, name, arc_id, r, x, rating, rating_b, rating_c, base_power, power_units, discrete_branch_type, branch_status, normal_branch_status, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'OTHER'), COALESCE(?, 'CLOSED'), COALESCE(?, 'CLOSED'), ?)",
       "skip": [
-        "active_power_flow",
-        "available",
-        "reactive_power_flow"
+        "available"
       ],
       "table": "discrete_controlled_ac_branches"
     },
@@ -638,11 +628,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "bool",
@@ -679,7 +669,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'storage_units', 'EnergyReservoirStorage')",
       "rank": 2,
-      "row_sql": "INSERT INTO storage_units (id, name, prime_mover_type, storage_technology_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, storage_capacity, energy_units, storage_level_limits, initial_storage_capacity_level, input_active_power_limits, output_active_power_limits, efficiency, reactive_power_limits, active_power, reactive_power, available, conversion_factor, storage_target, cycle_limits, ramp_limits, self_discharge, standing_loss, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'MWH'), ?, ?, ?, ?, ?, ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 1), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 10000), ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"charge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"},\"cost_type\":\"STORAGE\",\"discharge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"}}'))",
+      "row_sql": "INSERT INTO storage_units (id, name, prime_mover_type, storage_technology_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, storage_capacity, energy_units, storage_level_limits, initial_storage_capacity_level, input_active_power_limits, output_active_power_limits, efficiency, reactive_power_limits, active_power_setpoint, reactive_power_setpoint, available, conversion_factor, storage_target, cycle_limits, ramp_limits, self_discharge, standing_loss, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'MWH'), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 10000), ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"charge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"},\"cost_type\":\"STORAGE\",\"discharge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"}}'))",
       "skip": [
         "dynamic_injector"
       ],
@@ -810,15 +800,11 @@
         {
           "encode": "real",
           "path": "max_shunt_current"
-        },
-        {
-          "encode": "real",
-          "path": "reactive_power_required"
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'facts_control_devices', 'FACTSControlDevice')",
       "rank": 2,
-      "row_sql": "INSERT INTO facts_control_devices (id, name, bus, remote_regulated_bus, base_power, power_units, max_reactive_power, shunt_control_type, available, control_mode, max_shunt_current, reactive_power_required) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 9999.0), COALESCE(?, 'STATCOM'), COALESCE(?, 1), ?, ?, ?)",
+      "row_sql": "INSERT INTO facts_control_devices (id, name, bus, remote_regulated_bus, base_power, power_units, max_reactive_power, shunt_control_type, available, control_mode, max_shunt_current) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 9999.0), COALESCE(?, 'STATCOM'), COALESCE(?, 1), ?, ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -904,21 +890,13 @@
           "path": "available"
         },
         {
-          "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
-          "path": "reactive_power_flow"
-        },
-        {
           "encode": "json",
           "path": "operational_flow_limit"
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'generic_arc_impedances', 'GenericArcImpedance')",
       "rank": 1,
-      "row_sql": "INSERT INTO generic_arc_impedances (id, name, arc_id, r, x, base_power, power_units, available, active_power_flow, reactive_power_flow, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0), ?)",
+      "row_sql": "INSERT INTO generic_arc_impedances (id, name, arc_id, r, x, base_power, power_units, available, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?)",
       "skip": [],
       "table": "generic_arc_impedances"
     },
@@ -1017,11 +995,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "json",
@@ -1034,7 +1012,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroDispatch')",
       "rank": 2,
-      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, active_power, reactive_power, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
+      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), ?, ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
       ],
@@ -1069,7 +1047,7 @@
             }
           },
           "exempt": false,
-          "field": "active_power_pump",
+          "field": "active_power_pump_setpoint",
           "unit_field": "power_units"
         },
         {
@@ -1173,11 +1151,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "real",
@@ -1206,7 +1184,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroPumpTurbine')",
       "rank": 2,
-      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, operating_mode, active_power, reactive_power, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'PS'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), COALESCE(?, 'OFF'), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
+      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, operating_mode, active_power_setpoint, reactive_power_setpoint, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'PS'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), COALESCE(?, 'OFF'), ?, ?, COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
       ],
@@ -1380,11 +1358,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "real",
@@ -1413,7 +1391,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroTurbine')",
       "rank": 2,
-      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power, reactive_power, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
+      "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
       ],
@@ -1421,17 +1399,6 @@
     },
     "InterconnectingConverter": {
       "attributes": [
-        {
-          "arms": {
-            "": {
-              "quantity_kind": "CurrentFlow",
-              "unit": "kA"
-            }
-          },
-          "exempt": false,
-          "field": "dc_current",
-          "unit_field": null
-        },
         {
           "arms": {
             "": {
@@ -1534,10 +1501,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
-        },
-        {
-          "encode": "real",
           "path": "rating"
         },
         {
@@ -1554,16 +1517,16 @@
         },
         {
           "encode": "real",
-          "path": "dc_voltage_setpoint"
+          "path": "power_factor_setpoint"
         },
         {
           "encode": "real",
-          "path": "power_factor_setpoint"
+          "path": "reactive_power_setpoint"
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'interconnecting_converters', 'InterconnectingConverter')",
       "rank": 2,
-      "row_sql": "INSERT INTO interconnecting_converters (id, name, bus, remote_regulated_bus, dc_bus, dc_control, ac_control, base_power, power_units, power_factor_weighting_fraction, voltage_limits, available, active_power, rating, active_power_limits, reactive_power_limits, dc_power_setpoint, dc_voltage_setpoint, power_factor_setpoint) VALUES (?, ?, ?, ?, ?, COALESCE(?, 'DC_VOLTAGE'), COALESCE(?, 'AC_REACTIVE_POWER'), ?, ?, COALESCE(?, 1.0), COALESCE(?, '{\"max\":999.9,\"min\":0}'), COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?)",
+      "row_sql": "INSERT INTO interconnecting_converters (id, name, bus, remote_regulated_bus, dc_bus, dc_control, ac_control, base_power, power_units, power_factor_weighting_fraction, voltage_limits, available, rating, active_power_limits, reactive_power_limits, dc_power_setpoint, power_factor_setpoint, reactive_power_setpoint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1.0), COALESCE(?, '{\"max\":999.9,\"min\":0}'), COALESCE(?, 1), ?, ?, ?, ?, ?, ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -1912,14 +1875,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
-          "path": "reactive_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "rating_b"
         },
         {
@@ -1937,7 +1892,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transmission_lines', 'Line')",
       "rank": 1,
-      "row_sql": "INSERT INTO transmission_lines (id, name, arc_id, continuous_rating, r, x, b, g, parameter_units, base_power, power_units, available, active_power_flow, reactive_power_flow, rating_b, rating_c, operational_flow_limit, angle_limits) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, '{\"from\":0,\"to\":0}'), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0), ?, ?, ?, ?)",
+      "row_sql": "INSERT INTO transmission_lines (id, name, arc_id, continuous_rating, r, x, b, g, parameter_units, base_power, power_units, available, rating_b, rating_c, operational_flow_limit, angle_limits) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, '{\"from\":0,\"to\":0}'), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
       "table": "transmission_lines"
     },
@@ -1996,12 +1951,140 @@
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'LoadZone')",
-      "rank": 1,
+      "rank": 0,
       "row_sql": "INSERT INTO balancing_topologies (id, name) VALUES (?, ?)",
       "skip": [
         "power_units"
       ],
       "table": "balancing_topologies"
+    },
+    "LogicalGenerationUnit": {
+      "attributes": [
+        {
+          "arms": {
+            "COMPONENT_BASE": {
+              "quantity_kind": "ActivePower",
+              "unit": "pu"
+            },
+            "NATURAL_UNITS": {
+              "quantity_kind": "ActivePower",
+              "unit": "MW"
+            }
+          },
+          "exempt": false,
+          "field": "power_trajectory",
+          "unit_field": "power_units"
+        },
+        {
+          "arms": {
+            "": {
+              "quantity_kind": "OperationalDuration",
+              "unit": "min"
+            }
+          },
+          "exempt": false,
+          "field": "start_time_limits",
+          "unit_field": null
+        },
+        {
+          "arms": {
+            "": {
+              "quantity_kind": "Dimensionless",
+              "unit": "1"
+            }
+          },
+          "exempt": false,
+          "field": "start_types",
+          "unit_field": null
+        }
+      ],
+      "bindings": [
+        {
+          "encode": "int",
+          "path": "id"
+        },
+        {
+          "encode": "text",
+          "path": "name"
+        },
+        {
+          "encode": "text",
+          "path": "prime_mover_type"
+        },
+        {
+          "encode": "text",
+          "path": "fuel"
+        },
+        {
+          "encode": "int",
+          "path": "bus"
+        },
+        {
+          "encode": "real",
+          "path": "rating"
+        },
+        {
+          "encode": "real",
+          "path": "base_power"
+        },
+        {
+          "encode": "text",
+          "path": "power_units"
+        },
+        {
+          "encode": "json",
+          "path": "active_power_limits"
+        },
+        {
+          "encode": "json",
+          "path": "reactive_power_limits"
+        },
+        {
+          "encode": "json",
+          "path": "ramp_limits"
+        },
+        {
+          "encode": "json",
+          "path": "time_limits"
+        },
+        {
+          "encode": "bool",
+          "path": "available"
+        },
+        {
+          "encode": "text",
+          "path": "status"
+        },
+        {
+          "encode": "text",
+          "path": "commitment_mode"
+        },
+        {
+          "encode": "real",
+          "path": "active_power_setpoint"
+        },
+        {
+          "encode": "real",
+          "path": "reactive_power_setpoint"
+        },
+        {
+          "encode": "json",
+          "path": "operation_cost"
+        },
+        {
+          "encode": "real",
+          "path": "time_at_status"
+        },
+        {
+          "encode": "json",
+          "path": "switching_times"
+        }
+      ],
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'LogicalGenerationUnit')",
+      "rank": 2,
+      "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
+      "skip": [],
+      "table": "thermal_generators"
     },
     "MotorLoad": {
       "attributes": [
@@ -2469,7 +2552,7 @@
         },
         {
           "encode": "real",
-          "path": "power_factor"
+          "path": "power_factor_setpoint"
         },
         {
           "encode": "json",
@@ -2481,11 +2564,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "json",
@@ -2494,7 +2577,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'renewable_generators', 'RenewableDispatch')",
       "rank": 2,
-      "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, power_factor, reactive_power_limits, available, active_power, reactive_power, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1.0), ?, COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"cost_type\":\"RENEWABLE\",\"curtailment_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
+      "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, power_factor_setpoint, reactive_power_limits, available, active_power_setpoint, reactive_power_setpoint, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, '{\"cost_type\":\"RENEWABLE\",\"curtailment_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
       "skip": [
         "dynamic_injector"
       ],
@@ -2533,7 +2616,7 @@
         },
         {
           "encode": "real",
-          "path": "power_factor"
+          "path": "power_factor_setpoint"
         },
         {
           "encode": "bool",
@@ -2541,16 +2624,16 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         }
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'renewable_generators', 'RenewableNonDispatch')",
       "rank": 2,
-      "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, rating, base_power, power_units, power_factor, available, active_power, reactive_power) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1.0), COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0))",
+      "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, rating, base_power, power_units, power_factor_setpoint, available, active_power_setpoint, reactive_power_setpoint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -2605,14 +2688,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
-          "path": "reactive_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "rating_b"
         },
         {
@@ -2626,7 +2701,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'series_compensators', 'SeriesCompensator')",
       "rank": 1,
-      "row_sql": "INSERT INTO series_compensators (id, name, arc_id, continuous_rating, r, x, bypassed, parameter_units, base_power, power_units, available, active_power_flow, reactive_power_flow, rating_b, rating_c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, FALSE), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0), ?, ?, ?)",
+      "row_sql": "INSERT INTO series_compensators (id, name, arc_id, continuous_rating, r, x, bypassed, parameter_units, base_power, power_units, available, rating_b, rating_c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, FALSE), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "series_compensators"
     },
@@ -2752,11 +2827,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "json",
@@ -2793,7 +2868,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'sources', 'Source')",
       "rank": 2,
-      "row_sql": "INSERT INTO sources (id, name, bus, remote_regulated_bus, available, base_voltage, base_power, power_units, active_power, reactive_power, active_power_limits, reactive_power_limits, internal_voltage, internal_angle, r_th, x_th, parameter_units, operation_cost) VALUES (?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 100.0), ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, '{\"cost_type\":\"IMPORTEXPORT\",\"energy_export_weekly_limit\":1000000,\"energy_import_weekly_limit\":1000000,\"export_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"import_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
+      "row_sql": "INSERT INTO sources (id, name, bus, remote_regulated_bus, available, base_voltage, base_power, power_units, active_power_setpoint, reactive_power_setpoint, active_power_limits, reactive_power_limits, internal_voltage, internal_angle, r_th, x_th, parameter_units, operation_cost) VALUES (?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 100.0), ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, '{\"cost_type\":\"IMPORTEXPORT\",\"energy_export_weekly_limit\":1000000,\"energy_import_weekly_limit\":1000000,\"export_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"import_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
       "skip": [
         "dynamic_injector"
       ],
@@ -3257,7 +3332,7 @@
         },
         {
           "encode": "real",
-          "path": "solved_admittance"
+          "path": "admittance_setting"
         },
         {
           "encode": "text",
@@ -3274,7 +3349,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'switched_admittance', 'SwitchedAdmittance')",
       "rank": 2,
-      "row_sql": "INSERT INTO switched_admittance (id, name, bus, remote_regulated_bus, available, admittance_units, Y_increase, number_engaged, number_of_steps, solved_admittance, control_mode, voltage_limits, reactive_power_range_limits) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'COMPONENT_MVAR'), ?, ?, ?, ?, COALESCE(?, 'FIXED'), ?, ?)",
+      "row_sql": "INSERT INTO switched_admittance (id, name, bus, remote_regulated_bus, available, admittance_units, Y_increase, number_engaged, number_of_steps, admittance_setting, control_mode, voltage_limits, reactive_power_range_limits) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'COMPONENT_MVAR'), ?, ?, ?, ?, COALESCE(?, 'FIXED'), ?, ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -3304,8 +3379,16 @@
           "path": "available"
         },
         {
+          "encode": "text",
+          "path": "control_mode"
+        },
+        {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
+        },
+        {
+          "encode": "json",
+          "path": "reactive_power_range_limits"
         },
         {
           "encode": "real",
@@ -3330,7 +3413,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'synchronous_condensers', 'SynchronousCondenser')",
       "rank": 2,
-      "row_sql": "INSERT INTO synchronous_condensers (id, name, bus, remote_regulated_bus, available, reactive_power, rating, base_power, power_units, reactive_power_limits, active_power_losses) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), ?, ?, ?, ?, COALESCE(?, 0.0))",
+      "row_sql": "INSERT INTO synchronous_condensers (id, name, bus, remote_regulated_bus, available, control_mode, reactive_power_setpoint, reactive_power_range_limits, rating, base_power, power_units, reactive_power_limits, active_power_losses) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'UNDEFINED'), ?, ?, ?, ?, ?, ?, COALESCE(?, 0.0))",
       "skip": [
         "dynamic_injector"
       ],
@@ -3365,10 +3448,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "l"
         },
         {
@@ -3382,7 +3461,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'tmodel_hvdc_lines', 'TModelHVDCLine')",
       "rank": 1,
-      "row_sql": "INSERT INTO tmodel_hvdc_lines (id, name, arc_id, r, base_current, available, active_power_flow, l, c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), ?, ?, ?)",
+      "row_sql": "INSERT INTO tmodel_hvdc_lines (id, name, arc_id, r, base_current, available, l, c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "tmodel_hvdc_lines"
     },
@@ -3493,11 +3572,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "json",
@@ -3514,7 +3593,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'ThermalMultiStart')",
       "rank": 2,
-      "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power, reactive_power, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
+      "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -3589,11 +3668,11 @@
         },
         {
           "encode": "real",
-          "path": "active_power"
+          "path": "active_power_setpoint"
         },
         {
           "encode": "real",
-          "path": "reactive_power"
+          "path": "reactive_power_setpoint"
         },
         {
           "encode": "json",
@@ -3610,7 +3689,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'ThermalStandard')",
       "rank": 2,
-      "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power, reactive_power, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
+      "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
       "skip": [
         "dynamic_injector"
       ],
@@ -3783,14 +3862,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
-          "path": "reactive_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "base_power"
         },
         {
@@ -3832,7 +3903,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transformer_circuits', 'TransformerCircuit')",
       "rank": 2,
-      "row_sql": "INSERT INTO transformer_circuits (id, available, arc_id, tap, alpha, r, x, parameter_units, control_objective, regulated_bus, regulated_bus_orientation, number_of_tap_positions, rating, rating_b, rating_c, active_power_flow, reactive_power_flow, base_power, power_units, base_voltage_primary, base_voltage_secondary, tap_ratio_limits, phase_angle_limits, controlled_voltage_limits, controlled_reactive_power_flow_limits, controlled_active_power_flow_limits, operational_flow_limit) VALUES (?, COALESCE(?, 1), ?, COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, 'UNDEFINED'), ?, COALESCE(?, 'UNDEFINED'), COALESCE(?, 33), ?, ?, ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 100.0), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "row_sql": "INSERT INTO transformer_circuits (id, available, arc_id, tap, alpha, r, x, parameter_units, control_objective, regulated_bus, regulated_bus_orientation, number_of_tap_positions, rating, rating_b, rating_c, base_power, power_units, base_voltage_primary, base_voltage_secondary, tap_ratio_limits, phase_angle_limits, controlled_voltage_limits, controlled_reactive_power_flow_limits, controlled_active_power_flow_limits, operational_flow_limit) VALUES (?, COALESCE(?, 1), ?, COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, 'UNDEFINED'), ?, COALESCE(?, 'UNDEFINED'), COALESCE(?, 33), ?, ?, ?, COALESCE(?, 100.0), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       "skip": [],
       "table": "transformer_circuits"
     },
@@ -3881,6 +3952,21 @@
     "TwoTerminalGenericHVDCLine": {
       "attributes": [
         {
+          "arms": {
+            "COMPONENT_BASE": {
+              "quantity_kind": "ActivePower",
+              "unit": "pu"
+            },
+            "NATURAL_UNITS": {
+              "quantity_kind": "ActivePower",
+              "unit": "MW"
+            }
+          },
+          "exempt": false,
+          "field": "active_power_setpoint",
+          "unit_field": "power_units"
+        },
+        {
           "arms": {},
           "exempt": true,
           "field": "loss",
@@ -3914,10 +4000,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "rating"
         },
         {
@@ -3943,7 +4025,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalGenericHVDCLine')",
       "rank": 1,
-      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, active_power_flow, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, 0.0), ?, ?, ?, ?, ?, ?, 'GENERIC')",
+      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?, ?, 'GENERIC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
     },
@@ -4008,17 +4090,6 @@
           },
           "exempt": false,
           "field": "inverter_capacitor_reactance",
-          "unit_field": null
-        },
-        {
-          "arms": {
-            "": {
-              "quantity_kind": "Angle",
-              "unit": "rad"
-            }
-          },
-          "exempt": false,
-          "field": "inverter_extinction_angle",
           "unit_field": null
         },
         {
@@ -4182,17 +4253,6 @@
             }
           },
           "exempt": false,
-          "field": "rectifier_delay_angle",
-          "unit_field": null
-        },
-        {
-          "arms": {
-            "": {
-              "quantity_kind": "Angle",
-              "unit": "rad"
-            }
-          },
-          "exempt": false,
           "field": "rectifier_delay_angle_limits",
           "unit_field": null
         },
@@ -4312,10 +4372,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "rating"
         },
         {
@@ -4341,7 +4397,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalLCCLine')",
       "rank": 1,
-      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, active_power_flow, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, 0.0), ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'LCC')",
+      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'LCC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
     },
@@ -4381,17 +4437,6 @@
           "arms": {},
           "exempt": false,
           "field": "dc_control_to",
-          "unit_field": null
-        },
-        {
-          "arms": {
-            "": {
-              "quantity_kind": "CurrentFlow",
-              "unit": "kA"
-            }
-          },
-          "exempt": false,
-          "field": "dc_current",
           "unit_field": null
         },
         {
@@ -4590,7 +4635,7 @@
             }
           },
           "exempt": false,
-          "field": "reactive_power_from",
+          "field": "reactive_power_setpoint_from",
           "unit_field": "power_units"
         },
         {
@@ -4605,7 +4650,7 @@
             }
           },
           "exempt": false,
-          "field": "reactive_power_to",
+          "field": "reactive_power_setpoint_to",
           "unit_field": "power_units"
         },
         {
@@ -4680,10 +4725,6 @@
         },
         {
           "encode": "real",
-          "path": "active_power_flow"
-        },
-        {
-          "encode": "real",
           "path": "rating"
         },
         {
@@ -4709,7 +4750,7 @@
       ],
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalVSCLine')",
       "rank": 1,
-      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, active_power_flow, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, 0.0), ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'VSC')",
+      "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'VSC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
     },
@@ -4784,13 +4825,14 @@
       "table": "virtual_participants"
     }
   },
-  "schema_user_version": 500,
+  "schema_user_version": 601,
   "supplemental_attributes": {
     "attribute_sql": "INSERT INTO supplemental_attributes (id, TYPE, value) VALUES (?, ?, ?)",
     "plant_sql": "INSERT INTO plants (id, name, TYPE, value) VALUES (?, ?, ?, ?)",
     "plant_types": [
       "CombinedCycleBlock",
       "CombinedCycleFractional",
+      "HybridPowerPlant",
       "HydroPowerPlant",
       "RenewablePowerPlant",
       "ThermalPowerPlant"
@@ -5058,6 +5100,11 @@
       {
         "is_dc": false,
         "is_topology": false,
+        "name": "HybridPowerPlant"
+      },
+      {
+        "is_dc": false,
+        "is_topology": false,
         "name": "HydroDispatch"
       },
       {
@@ -5109,6 +5156,11 @@
         "is_dc": false,
         "is_topology": false,
         "name": "LoadZone"
+      },
+      {
+        "is_dc": false,
+        "is_topology": false,
+        "name": "LogicalGenerationUnit"
       },
       {
         "is_dc": false,

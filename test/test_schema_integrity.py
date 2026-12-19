@@ -12,18 +12,18 @@ from conftest import SCHEMA_DIR, SCHEMAS_PATH, load_schemas_json, make_entity
 
 
 def make_bus(conn, bus_id, name):
-    make_entity(conn, bus_id, "balancing_topologies", "ACBus", is_topology=1)
+    make_entity(conn, bus_id, "ac_buses", "ACBus", is_topology=1)
     conn.execute(
-        "INSERT INTO balancing_topologies(id, name) VALUES (?, ?)", (bus_id, name)
+        "INSERT INTO ac_buses(id, name, number) VALUES (?, ?, ?)", (bus_id, name, bus_id)
     )
     return bus_id
 
 
 def make_dc_bus(conn, bus_id, name):
-    """Create a DC balancing-topology entity plus its row (entity_types.is_dc = 1)."""
-    make_entity(conn, bus_id, "balancing_topologies", "DCBus", is_topology=1, is_dc=1)
+    """Create a DC bus entity plus its row (entity_types.is_dc = 1)."""
+    make_entity(conn, bus_id, "dc_buses", "DCBus", is_topology=1, is_dc=1)
     conn.execute(
-        "INSERT INTO balancing_topologies(id, name) VALUES (?, ?)", (bus_id, name)
+        "INSERT INTO dc_buses(id, name, number) VALUES (?, ?, ?)", (bus_id, name, bus_id)
     )
     return bus_id
 
@@ -520,10 +520,10 @@ def test_interconnecting_converter_bridges_ac_and_dc(fresh_db):
     ac, dc = make_bus(fresh_db, 1, "ac"), make_dc_bus(fresh_db, 2, "dc")
     make_entity(fresh_db, 99, "interconnecting_converters", "InterconnectingConverter")
     fresh_db.execute(
-        "INSERT INTO interconnecting_converters(id, name, bus, dc_bus, active_power, rating, "
-        "active_power_limits, power_units, base_power) "
-        "VALUES (99, 'c', ?, ?, 0.0, 100.0, json('{\"min\": 0.0, \"max\": 1.0}'), "
-        "'COMPONENT_BASE', 100.0)",
+        "INSERT INTO interconnecting_converters(id, name, bus, dc_bus, dc_control, ac_control, "
+        "rating, active_power_limits, power_units, base_power) "
+        "VALUES (99, 'c', ?, ?, 'UNDEFINED', 'UNDEFINED', 100.0, "
+        "json('{\"min\": 0.0, \"max\": 1.0}'), 'COMPONENT_BASE', 100.0)",
         (ac, dc),
     )
 
@@ -731,7 +731,7 @@ def test_remote_regulated_bus_is_another_existing_bus(fresh_db):
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
         fresh_db.execute(insert, (12, "missing", own, 999))
     with pytest.raises(sqlite3.IntegrityError, match="FOREIGN KEY"):
-        fresh_db.execute("DELETE FROM balancing_topologies WHERE id = ?", (remote,))
+        fresh_db.execute("DELETE FROM ac_buses WHERE id = ?", (remote,))
 
 
 def test_series_stores_per_unit_of(fresh_db):

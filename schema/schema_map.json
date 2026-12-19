@@ -9,7 +9,8 @@
     ],
     "thermal_generators": [
       {"component": "ThermalStandard", "file": "Operations/StaticInjection/ThermalStandard.json", "is_psy": true},
-      {"component": "ThermalMultiStart", "file": "Operations/StaticInjection/ThermalMultiStart.json", "is_psy": true}
+      {"component": "ThermalMultiStart", "file": "Operations/StaticInjection/ThermalMultiStart.json", "is_psy": true},
+      {"component": "LogicalGenerationUnit", "file": "Operations/StaticInjection/LogicalGenerationUnit.json", "is_psy": false}
     ],
     "renewable_generators": [
       {"component": "RenewableDispatch", "file": "Operations/StaticInjection/RenewableDispatch.json", "is_psy": true},
@@ -94,9 +95,13 @@
       {"component": "FACTSControlDevice", "file": "Operations/StaticInjection/FACTSControlDevice.json", "is_psy": true}
     ],
     "balancing_topologies": [
-      {"component": "ACBus", "file": "Core/Topology/ACBus.json", "is_psy": true},
-      {"component": "DCBus", "file": "Core/Topology/DCBus.json", "is_psy": true},
       {"component": "LoadZone", "file": "Core/Topology/LoadZone.json", "is_psy": true}
+    ],
+    "ac_buses": [
+      {"component": "ACBus", "file": "Core/Topology/ACBus.json", "is_psy": true}
+    ],
+    "dc_buses": [
+      {"component": "DCBus", "file": "Core/Topology/DCBus.json", "is_psy": true}
     ],
     "supply_technologies": [
       {"component": "SupplyTechnology", "file": "Investments/Technologies/SupplyTechnology.json", "is_psy": false}
@@ -141,7 +146,6 @@
     "Operations/Associations/VoltageControlAssociation.json": "No table yet.",
     "Operations/Market/BilateralTransaction.json": "No table yet.",
     "Operations/Service/AGC.json": "No table yet.",
-    "Operations/StaticInjection/HybridSystem.json": "No table yet.",
     "Operations/SupplementalAttributes/": "Stored as typed JSON in supplemental_attributes, or in plants for the plant types.",
     "TimeSeries/": "Hand-written time_series_associations table, which mirrors the infrastore catalog; the values are infrastore's SQLite export (the ts_ tables)."
   }

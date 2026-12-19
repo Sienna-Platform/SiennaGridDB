@@ -19,6 +19,7 @@
   "plant_attribute_types": [
     "CombinedCycleBlock",
     "CombinedCycleFractional",
+    "HybridPowerPlant",
     "HydroPowerPlant",
     "RenewablePowerPlant",
     "ThermalPowerPlant"

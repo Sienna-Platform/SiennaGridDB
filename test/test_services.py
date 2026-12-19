@@ -198,7 +198,7 @@ def services(conn):
     make_entity(conn, 11, "storage_units", "EnergyReservoirStorage")
     make_entity(conn, 20, "transmission_lines", "Line")
     make_entity(conn, 21, "two_winding_transformers", "TwoWindingTransformer")
-    make_entity(conn, 30, "balancing_topologies", "ACBus", is_topology=1)
+    make_entity(conn, 30, "ac_buses", "ACBus", is_topology=1)
 
 
 def test_valid_memberships_per_service_kind(fresh_db):

@@ -1,6 +1,6 @@
 -- Requires SQLite >= 3.45. Test-only: drops every table below, so never run
 -- against a live dataset.
-PRAGMA user_version = 500; -- .schema-version as MAJOR*10000 + MINOR*100 + PATCH
+PRAGMA user_version = 601; -- .schema-version as MAJOR*10000 + MINOR*100 + PATCH
 
 DROP TABLE IF EXISTS prime_mover_types;
 
@@ -531,13 +531,14 @@ CREATE TABLE arcs (
 CREATE INDEX idx_arcs_from ON arcs (from_id);
 CREATE INDEX idx_arcs_to ON arcs (to_id);
 
--- Existing thermal generation units (ThermalStandard, ThermalMultiStart).
+-- Existing thermal generation units (ThermalStandard, ThermalMultiStart, LogicalGenerationUnit).
 -- operation_cost stores the schemas' cost object verbatim. production_cost is a
 -- GENERATED column that reads variable_operation_cost out of it, with no stored
--- copy. The curve states its own kind: COST is money, FUEL is a heat rate priced
--- via fuel_cost. Market-bid costs carry offer curves instead, so the
--- production-curve CHECKs skip them. A FuelCurve needs exactly one price source.
--- Components: ThermalStandard, ThermalMultiStart
+-- copy. The curve states its own kind: COST is money, ENERGY_INPUT is energy
+-- input in energy_input_units priced by energy_input_cost. Market-bid costs carry
+-- offer curves instead, so the production-curve CHECKs skip them. An
+-- EnergyInputCurve needs its price: a number or a time series reference.
+-- Components: ThermalStandard, ThermalMultiStart, LogicalGenerationUnit
 -- Attributes: power_trajectory, start_time_limits, start_types
 -- Not stored: dynamic_injector
 DROP TABLE IF EXISTS thermal_generators;
@@ -546,8 +547,8 @@ CREATE TABLE thermal_generators (
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL DEFAULT 'OT' CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
     fuel TEXT NOT NULL DEFAULT 'OTHER' CHECK (fuel IN ('ANTHRACITE_COAL', 'BITUMINOUS_COAL', 'LIGNITE_COAL', 'SUBBITUMINOUS_COAL', 'WASTE_COAL', 'REFINED_COAL', 'SYNTHESIS_GAS_COAL', 'DISTILLATE_FUEL_OIL', 'JET_FUEL', 'KEROSENE', 'PETROLEUM_COKE', 'RESIDUAL_FUEL_OIL', 'PROPANE', 'SYNTHESIS_GAS_PETROLEUM_COKE', 'WASTE_OIL', 'BLAST_FURNACE_GAS', 'NATURAL_GAS', 'OTHER_GAS', 'AG_BYPRODUCT', 'MUNICIPAL_WASTE', 'OTHER_BIOMASS_SOLIDS', 'WOOD_WASTE_SOLIDS', 'OTHER_BIOMASS_LIQUIDS', 'SLUDGE_WASTE', 'BLACK_LIQUOR', 'WOOD_WASTE_LIQUIDS', 'LANDFILL_GAS', 'OTHER_BIOMASS_GAS', 'NUCLEAR', 'WASTE_HEAT', 'TIRE_DERIVED_FUEL', 'COAL', 'GEOTHERMAL', 'OTHER')) REFERENCES fuels(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -558,9 +559,9 @@ CREATE TABLE thermal_generators (
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     status TEXT NOT NULL CHECK (status IN ('OFFLINE', 'ONLINE', 'STARTUP', 'SHUTDOWN')),
     commitment_mode TEXT NOT NULL DEFAULT 'COMMITTED' CHECK (commitment_mode IN ('UNCOMMITTED', 'COMMITTED', 'SELF_SCHEDULED', 'RELIABILITY', 'MUST_RUN')),
-    active_power REAL NOT NULL DEFAULT 0.0,
-    reactive_power REAL NOT NULL DEFAULT 0.0,
-    operation_cost TEXT NOT NULL DEFAULT '{"cost_type":"THERMAL","fixed":0,"shut_down":0,"start_up":0,"variable_operation_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}}}' CHECK (json_valid(operation_cost)) CHECK (ifnull(json_extract(operation_cost, '$.cost_type'), '') IN ('IMPORT_EXPORT_TIME_SERIES', 'MARKET_BID', 'MARKET_BID_TIME_SERIES', 'THERMAL')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type'), '') IN ('COST', 'FUEL')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.value_curve.curve_type'), '') IN ('INPUT_OUTPUT', 'INCREMENTAL', 'AVERAGE_RATE', 'TIME_SERIES_INPUT_OUTPUT', 'TIME_SERIES_INCREMENTAL', 'TIME_SERIES_AVERAGE_RATE')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type') <> 'FUEL' OR (json_extract(operation_cost, '$.variable_operation_cost.fuel_cost') IS NOT NULL) <> (json_extract(operation_cost, '$.variable_operation_cost.fuel_cost_time_series') IS NOT NULL)),
+    active_power_setpoint REAL NULL,
+    reactive_power_setpoint REAL NULL,
+    operation_cost TEXT NOT NULL DEFAULT '{"cost_type":"THERMAL","fixed":0,"shut_down":0,"start_up":0,"variable_operation_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}}}' CHECK (json_valid(operation_cost)) CHECK (ifnull(json_extract(operation_cost, '$.cost_type'), '') IN ('IMPORT_EXPORT_TIME_SERIES', 'MARKET_BID', 'MARKET_BID_TIME_SERIES', 'THERMAL')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type'), '') IN ('COST', 'ENERGY_INPUT')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.value_curve.curve_type'), '') IN ('INPUT_OUTPUT', 'INCREMENTAL', 'AVERAGE_RATE', 'TIME_SERIES_INPUT_OUTPUT', 'TIME_SERIES_INCREMENTAL', 'TIME_SERIES_AVERAGE_RATE')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type') <> 'ENERGY_INPUT' OR ifnull(json_type(operation_cost, '$.variable_operation_cost.energy_input_cost'), '') IN ('integer', 'real') OR ifnull(json_type(operation_cost, '$.variable_operation_cost.energy_input_cost.association_id'), '') = 'integer'),
     production_cost TEXT GENERATED ALWAYS AS (json_extract(operation_cost, '$.variable_operation_cost')) VIRTUAL,
     time_at_status REAL NOT NULL DEFAULT 600000.0,
     switching_times TEXT NULL CHECK (json_valid(switching_times))
@@ -580,16 +581,16 @@ CREATE TABLE renewable_generators (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
-    power_factor REAL NOT NULL DEFAULT 1.0 CHECK (power_factor > 0 AND power_factor <= 1.0),
+    power_factor_setpoint REAL NULL CHECK (power_factor_setpoint >= 0.0) CHECK (power_factor_setpoint <= 1.0),
     reactive_power_limits TEXT NULL CHECK (json_valid(reactive_power_limits)),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power REAL NOT NULL DEFAULT 0.0,
-    reactive_power REAL NOT NULL DEFAULT 0.0,
+    active_power_setpoint REAL NULL,
+    reactive_power_setpoint REAL NULL,
     operation_cost TEXT NULL DEFAULT '{"cost_type":"RENEWABLE","curtailment_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}},"fixed":0,"variable_operation_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}}}' CHECK (json_valid(operation_cost)) CHECK (operation_cost IS NULL OR ifnull(json_extract(operation_cost, '$.cost_type'), '') IN ('IMPORT_EXPORT_TIME_SERIES', 'MARKET_BID', 'MARKET_BID_TIME_SERIES', 'RENEWABLE')) CHECK (operation_cost IS NULL OR json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type'), '') = 'COST') CHECK (operation_cost IS NULL OR json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.value_curve.curve_type'), '') IN ('INPUT_OUTPUT', 'INCREMENTAL', 'AVERAGE_RATE', 'TIME_SERIES_INPUT_OUTPUT', 'TIME_SERIES_INCREMENTAL', 'TIME_SERIES_AVERAGE_RATE')),
     production_cost TEXT GENERATED ALWAYS AS (json_extract(operation_cost, '$.variable_operation_cost')) VIRTUAL
 ) STRICT;
@@ -601,15 +602,15 @@ CREATE INDEX idx_renewable_generators_remote_regulated_bus ON renewable_generato
 -- HydroTurbine and HydroPumpTurbine fields are NULL for HydroDispatch.
 -- operation_cost follows thermal_generators; its curve may be COST or FUEL.
 -- Components: HydroDispatch, HydroTurbine, HydroPumpTurbine
--- Attributes: efficiency, turbine_type, active_power_limits_pump, active_power_pump, transition_time, minimum_time
+-- Attributes: efficiency, turbine_type, active_power_limits_pump, active_power_pump_setpoint, transition_time, minimum_time
 -- Not stored: dynamic_injector
 DROP TABLE IF EXISTS hydro_generators;
 CREATE TABLE hydro_generators (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL DEFAULT 'HY' CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -621,13 +622,13 @@ CREATE TABLE hydro_generators (
     status TEXT NOT NULL DEFAULT 'OFFLINE' CHECK (status IN ('OFFLINE', 'ONLINE', 'STARTUP', 'SHUTDOWN')),
     commitment_mode TEXT NOT NULL DEFAULT 'COMMITTED' CHECK (commitment_mode IN ('UNCOMMITTED', 'COMMITTED', 'SELF_SCHEDULED', 'RELIABILITY', 'MUST_RUN')),
     operating_mode TEXT NULL DEFAULT 'OFF' CHECK (operating_mode IN ('PUMP', 'GEN', 'OFF')),
-    active_power REAL NOT NULL DEFAULT 0.0,
-    reactive_power REAL NOT NULL DEFAULT 0.0,
+    active_power_setpoint REAL NULL,
+    reactive_power_setpoint REAL NULL,
     powerhouse_elevation REAL NULL DEFAULT 0.0 CHECK (powerhouse_elevation >= 0),
     outflow_limits TEXT NULL CHECK (json_valid(outflow_limits)),
     conversion_factor REAL NULL DEFAULT 1.0 CHECK (conversion_factor > 0),
     travel_time REAL NULL CHECK (travel_time >= 0),
-    operation_cost TEXT NOT NULL DEFAULT '{"cost_type":"HYDRO_GEN","fixed":0,"variable_operation_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}}}' CHECK (json_valid(operation_cost)) CHECK (ifnull(json_extract(operation_cost, '$.cost_type'), '') IN ('HYDRO_GEN', 'IMPORT_EXPORT_TIME_SERIES', 'MARKET_BID', 'MARKET_BID_TIME_SERIES')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type'), '') IN ('COST', 'FUEL')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.value_curve.curve_type'), '') IN ('INPUT_OUTPUT', 'INCREMENTAL', 'AVERAGE_RATE', 'TIME_SERIES_INPUT_OUTPUT', 'TIME_SERIES_INCREMENTAL', 'TIME_SERIES_AVERAGE_RATE')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type') <> 'FUEL' OR (json_extract(operation_cost, '$.variable_operation_cost.fuel_cost') IS NOT NULL) <> (json_extract(operation_cost, '$.variable_operation_cost.fuel_cost_time_series') IS NOT NULL)),
+    operation_cost TEXT NOT NULL DEFAULT '{"cost_type":"HYDRO_GEN","fixed":0,"variable_operation_cost":{"power_units":"NATURAL_UNITS","value_curve":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}},"variable_cost_type":"COST","vom_cost":{"curve_type":"INPUT_OUTPUT","function_data":{"constant_term":0,"function_type":"LINEAR","proportional_term":0}}}}' CHECK (json_valid(operation_cost)) CHECK (ifnull(json_extract(operation_cost, '$.cost_type'), '') IN ('HYDRO_GEN', 'IMPORT_EXPORT_TIME_SERIES', 'MARKET_BID', 'MARKET_BID_TIME_SERIES')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type'), '') IN ('COST', 'ENERGY_INPUT')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR ifnull(json_extract(operation_cost, '$.variable_operation_cost.value_curve.curve_type'), '') IN ('INPUT_OUTPUT', 'INCREMENTAL', 'AVERAGE_RATE', 'TIME_SERIES_INPUT_OUTPUT', 'TIME_SERIES_INCREMENTAL', 'TIME_SERIES_AVERAGE_RATE')) CHECK (json_extract(operation_cost, '$.cost_type') IN ('MARKET_BID', 'MARKET_BID_TIME_SERIES', 'IMPORT_EXPORT_TIME_SERIES') OR json_extract(operation_cost, '$.variable_operation_cost.variable_cost_type') <> 'ENERGY_INPUT' OR ifnull(json_type(operation_cost, '$.variable_operation_cost.energy_input_cost'), '') IN ('integer', 'real') OR ifnull(json_type(operation_cost, '$.variable_operation_cost.energy_input_cost.association_id'), '') = 'integer'),
     production_cost TEXT GENERATED ALWAYS AS (json_extract(operation_cost, '$.variable_operation_cost')) VIRTUAL,
     time_at_status REAL NOT NULL DEFAULT 600000.0
 ) STRICT;
@@ -647,8 +648,8 @@ CREATE TABLE storage_units (
     name TEXT NOT NULL UNIQUE,
     prime_mover_type TEXT NOT NULL CHECK (prime_mover_type IN ('BA', 'BT', 'CA', 'CC', 'CE', 'CP', 'CS', 'CT', 'ES', 'FC', 'FW', 'GT', 'HA', 'HB', 'HK', 'HY', 'IC', 'PS', 'OT', 'ST', 'PVe', 'WT', 'WS')) REFERENCES prime_mover_types(name),
     storage_technology_type TEXT NOT NULL CHECK (storage_technology_type IN ('PTES', 'LIB', 'LAB', 'FLWB', 'SIB', 'ZIB', 'HGS', 'LAES', 'OTHER_CHEM', 'OTHER_MECH', 'OTHER_THERM')) REFERENCES storage_technology_types(name),
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES balancing_topologies (id),
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> balancing_topology) REFERENCES ac_buses (id),
     rating REAL NOT NULL CHECK (rating >= 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -660,8 +661,8 @@ CREATE TABLE storage_units (
     output_active_power_limits TEXT NOT NULL CHECK (json_valid(output_active_power_limits)),
     efficiency TEXT NOT NULL CHECK (json_valid(efficiency)),
     reactive_power_limits TEXT NULL CHECK (json_valid(reactive_power_limits)),
-    active_power REAL NOT NULL DEFAULT 0.0,
-    reactive_power REAL NOT NULL DEFAULT 0.0,
+    active_power_setpoint REAL NULL,
+    reactive_power_setpoint REAL NULL,
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     conversion_factor REAL NOT NULL DEFAULT 1.0 CHECK (conversion_factor > 0),
     storage_target REAL NOT NULL DEFAULT 0.0,
@@ -707,7 +708,7 @@ DROP TABLE IF EXISTS loads;
 CREATE TABLE loads (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    balancing_topology INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    balancing_topology INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
@@ -745,8 +746,6 @@ CREATE TABLE transmission_lines (
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
-    reactive_power_flow REAL NOT NULL DEFAULT 0.0,
     rating_b REAL NULL,
     rating_c REAL NULL,
     operational_flow_limit TEXT NULL CHECK (json_valid(operational_flow_limit)),
@@ -770,8 +769,6 @@ CREATE TABLE generic_arc_impedances (
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
-    reactive_power_flow REAL NOT NULL DEFAULT 0.0,
     operational_flow_limit TEXT NULL CHECK (json_valid(operational_flow_limit))
 ) STRICT;
 CREATE INDEX idx_generic_arc_impedances_arc_id ON generic_arc_impedances (arc_id);
@@ -790,7 +787,7 @@ CREATE TABLE transmission_interchanges (
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
+    scheduled_transfer REAL NOT NULL,
     from_area INTEGER NOT NULL REFERENCES planning_regions (id) ON DELETE CASCADE,
     to_area INTEGER NOT NULL REFERENCES planning_regions (id) ON DELETE CASCADE,
     CHECK (from_area <> to_area)
@@ -841,7 +838,7 @@ CREATE TABLE transmission_interfaces (
 -- natural-units option in PSY, unlike transmission_lines. rating, rating_b and
 -- rating_c follow power_units, like transmission_lines.continuous_rating.
 -- Components: DiscreteControlledACBranch
--- Not stored: available, active_power_flow, reactive_power_flow
+-- Not stored: available
 DROP TABLE IF EXISTS discrete_controlled_ac_branches;
 CREATE TABLE discrete_controlled_ac_branches (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
@@ -880,8 +877,6 @@ CREATE TABLE series_compensators (
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
-    reactive_power_flow REAL NOT NULL DEFAULT 0.0,
     rating_b REAL NULL,
     rating_c REAL NULL,
     operational_flow_limit TEXT NULL CHECK (json_valid(operational_flow_limit))
@@ -905,14 +900,12 @@ CREATE TABLE transformer_circuits (
     x REAL NOT NULL DEFAULT 0.0,
     parameter_units TEXT NOT NULL DEFAULT 'COMPONENT_BASE' CHECK (parameter_units IN ('NATURAL_UNITS', 'COMPONENT_BASE')),
     control_objective TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (control_objective IN ('UNDEFINED', 'VOLTAGE_DISABLED', 'REACTIVE_POWER_FLOW_DISABLED', 'ACTIVE_POWER_FLOW_DISABLED', 'CONTROL_OF_DC_LINE_DISABLED', 'ASYMMETRIC_ACTIVE_POWER_FLOW_DISABLED', 'FIXED', 'VOLTAGE', 'REACTIVE_POWER_FLOW', 'ACTIVE_POWER_FLOW', 'CONTROL_OF_DC_LINE', 'ASYMMETRIC_ACTIVE_POWER_FLOW')),
-    regulated_bus INTEGER NULL REFERENCES balancing_topologies (id),
+    regulated_bus INTEGER NULL REFERENCES ac_buses (id),
     regulated_bus_orientation TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (regulated_bus_orientation IN ('UNDEFINED', 'FROM', 'TO')),
     number_of_tap_positions INTEGER NOT NULL DEFAULT 33,
     rating REAL NOT NULL CHECK (rating >= 0),
     rating_b REAL NULL CHECK (rating_b >= 0),
     rating_c REAL NULL CHECK (rating_c >= 0),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
-    reactive_power_flow REAL NOT NULL DEFAULT 0.0,
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     base_voltage_primary REAL NULL CHECK (base_voltage_primary > 0),
@@ -957,7 +950,7 @@ CREATE TABLE three_winding_transformers (
     primary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
     secondary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
     tertiary_circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
-    star_bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    star_bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     r_12 REAL NULL,
     x_12 REAL NULL,
     r_23 REAL NULL,
@@ -985,7 +978,7 @@ CREATE INDEX idx_three_winding_transformers_star_bus ON three_winding_transforme
 -- Both terminals are AC buses, DC side internal -- unlike tmodel_hvdc_lines,
 -- which runs between DC buses for multi-terminal networks.
 -- Components: TwoTerminalGenericHVDCLine, TwoTerminalLCCLine, TwoTerminalVSCLine
--- Attributes: loss, r, power_transfer_setpoint, current_transfer_setpoint, scheduled_dc_voltage, rectifier_bridges, rectifier_delay_angle_limits, rectifier_rc, rectifier_xc, rectifier_base_voltage, inverter_bridges, inverter_extinction_angle_limits, inverter_rc, inverter_xc, inverter_base_voltage, control_mode, switch_mode_voltage, compounding_resistance, min_compounding_voltage, rectifier_transformer_ratio, rectifier_tap_setting, rectifier_tap_limits, rectifier_tap_step, rectifier_delay_angle, rectifier_capacitor_reactance, inverter_transformer_ratio, inverter_tap_setting, inverter_tap_limits, inverter_tap_step, inverter_extinction_angle, inverter_capacitor_reactance, g, dc_current, reactive_power_from, dc_control_from, ac_control_from, dc_power_setpoint_from, dc_voltage_setpoint_from, power_factor_setpoint_from, rated_ac_voltage_from, converter_loss_from, max_dc_current_from, power_factor_weighting_fraction_from, voltage_limits_from, dc_voltage_droop_from, reactive_power_to, dc_control_to, ac_control_to, dc_power_setpoint_to, dc_voltage_setpoint_to, power_factor_setpoint_to, rated_ac_voltage_to, converter_loss_to, max_dc_current_to, power_factor_weighting_fraction_to, voltage_limits_to, dc_voltage_droop_to, rated_dc_voltage, remote_regulated_bus_from, remote_regulated_bus_to
+-- Attributes: active_power_setpoint, loss, r, power_transfer_setpoint, current_transfer_setpoint, scheduled_dc_voltage, rectifier_bridges, rectifier_delay_angle_limits, rectifier_rc, rectifier_xc, rectifier_base_voltage, inverter_bridges, inverter_extinction_angle_limits, inverter_rc, inverter_xc, inverter_base_voltage, control_mode, switch_mode_voltage, compounding_resistance, min_compounding_voltage, rectifier_transformer_ratio, rectifier_tap_setting, rectifier_tap_limits, rectifier_tap_step, rectifier_capacitor_reactance, inverter_transformer_ratio, inverter_tap_setting, inverter_tap_limits, inverter_tap_step, inverter_capacitor_reactance, g, reactive_power_setpoint_from, dc_control_from, ac_control_from, dc_power_setpoint_from, dc_voltage_setpoint_from, power_factor_setpoint_from, rated_ac_voltage_from, converter_loss_from, max_dc_current_from, power_factor_weighting_fraction_from, voltage_limits_from, dc_voltage_droop_from, reactive_power_setpoint_to, dc_control_to, ac_control_to, dc_power_setpoint_to, dc_voltage_setpoint_to, power_factor_setpoint_to, rated_ac_voltage_to, converter_loss_to, max_dc_current_to, power_factor_weighting_fraction_to, voltage_limits_to, dc_voltage_droop_to, rated_dc_voltage, remote_regulated_bus_from, remote_regulated_bus_to
 DROP TABLE IF EXISTS two_terminal_hvdc_lines;
 CREATE TABLE two_terminal_hvdc_lines (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
@@ -995,7 +988,6 @@ CREATE TABLE two_terminal_hvdc_lines (
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
     rating REAL NOT NULL CHECK (rating >= 0),
     rating_from REAL NULL CHECK (rating_from >= 0),
     rating_to REAL NULL CHECK (rating_to >= 0),
@@ -1021,7 +1013,6 @@ CREATE TABLE tmodel_hvdc_lines (
     r REAL NOT NULL,
     base_current REAL NOT NULL CHECK (base_current > 0),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power_flow REAL NOT NULL DEFAULT 0.0,
     l REAL NOT NULL,
     c REAL NOT NULL,
     operational_flow_limit TEXT NULL CHECK (json_valid(operational_flow_limit))
@@ -1038,10 +1029,12 @@ DROP TABLE IF EXISTS synchronous_condensers;
 CREATE TABLE synchronous_condensers (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    reactive_power REAL NOT NULL DEFAULT 0.0,
+    control_mode TEXT NOT NULL DEFAULT 'UNDEFINED' CHECK (control_mode IN ('UNDEFINED', 'FIXED', 'VOLTAGE', 'REACTIVE_PLANT', 'REACTIVE_VSC', 'REACTIVE_FACTS')),
+    reactive_power_setpoint REAL NULL,
+    reactive_power_range_limits TEXT NULL CHECK (json_valid(reactive_power_range_limits)),
     rating REAL NOT NULL CHECK (rating > 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
@@ -1062,7 +1055,7 @@ DROP TABLE IF EXISTS fixed_admittance;
 CREATE TABLE fixed_admittance (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     y_g REAL NOT NULL DEFAULT 0.0,
     y_b REAL NOT NULL DEFAULT 0.0,
@@ -1072,7 +1065,7 @@ CREATE TABLE fixed_admittance (
 CREATE INDEX idx_fixed_admittance_bus ON fixed_admittance (bus);
 
 -- Switched shunt admittance (PSY SwitchedAdmittance). Effective admittance is
--- number_engaged * Y_increase, or solved_admittance when present.
+-- number_engaged * Y_increase, or admittance_setting when present.
 -- admittance_units is NATURAL_UNITS (siemens) or COMPONENT_MVAR (MW/MVAr at
 -- unity voltage, PSS/E native). No base_power: neither basis needs one.
 -- Components: SwitchedAdmittance
@@ -1081,14 +1074,14 @@ DROP TABLE IF EXISTS switched_admittance;
 CREATE TABLE switched_admittance (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     admittance_units TEXT NOT NULL DEFAULT 'COMPONENT_MVAR' CHECK (admittance_units IN ('NATURAL_UNITS', 'COMPONENT_MVAR')),
     Y_increase TEXT NULL CHECK (json_valid(Y_increase)),
     number_engaged TEXT NULL CHECK (json_valid(number_engaged)),
     number_of_steps TEXT NULL CHECK (json_valid(number_of_steps)),
-    solved_admittance REAL NULL,
+    admittance_setting REAL NULL,
     control_mode TEXT NOT NULL DEFAULT 'FIXED' CHECK (control_mode IN ('UNDEFINED', 'FIXED', 'DISCRETE_VOLTAGE', 'CONTINUOUS_VOLTAGE', 'DISCRETE_REACTIVE_PLANT', 'DISCRETE_REACTIVE_VSC', 'DISCRETE_ADMITTANCE_REMOTE', 'DISCRETE_REACTIVE_FACTS')),
     voltage_limits TEXT NULL CHECK (json_valid(voltage_limits)),
     reactive_power_range_limits TEXT NULL CHECK (json_valid(reactive_power_range_limits))
@@ -1108,14 +1101,14 @@ DROP TABLE IF EXISTS sources;
 CREATE TABLE sources (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     base_voltage REAL NULL CHECK (base_voltage > 0),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
-    active_power REAL NOT NULL DEFAULT 0.0,
-    reactive_power REAL NOT NULL DEFAULT 0.0,
+    active_power_setpoint REAL NULL,
+    reactive_power_setpoint REAL NULL,
     active_power_limits TEXT NOT NULL DEFAULT '{"max":0,"min":0}' CHECK (json_valid(active_power_limits)),
     reactive_power_limits TEXT NOT NULL DEFAULT '{"max":0,"min":0}' CHECK (json_valid(reactive_power_limits)),
     internal_voltage REAL NOT NULL DEFAULT 1.0 CHECK (internal_voltage >= 0),
@@ -1133,29 +1126,28 @@ CREATE INDEX idx_sources_remote_regulated_bus ON sources (remote_regulated_bus);
 -- enforced by enforce_interconnecting_converters_bus_domain, since a plain FK
 -- cannot see the entity_types.is_dc flag. Each setpoint has one fixed unit.
 -- Components: InterconnectingConverter
--- Attributes: dc_current, max_dc_current, loss_function, dc_voltage_droop, rated_dc_voltage, rated_ac_voltage
+-- Attributes: max_dc_current, loss_function, dc_voltage_droop, rated_dc_voltage, rated_ac_voltage
 -- Not stored: dynamic_injector
 DROP TABLE IF EXISTS interconnecting_converters;
 CREATE TABLE interconnecting_converters (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
-    dc_bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    dc_control TEXT NOT NULL DEFAULT 'DC_VOLTAGE' CHECK (dc_control IN ('DC_POWER', 'DC_VOLTAGE', 'DC_VOLTAGE_DROOP')),
-    ac_control TEXT NOT NULL DEFAULT 'AC_REACTIVE_POWER' CHECK (ac_control IN ('AC_REACTIVE_POWER', 'AC_VOLTAGE')),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
+    dc_bus INTEGER NOT NULL REFERENCES dc_buses (id) ON DELETE CASCADE,
+    dc_control TEXT NOT NULL CHECK (dc_control IN ('UNDEFINED', 'DC_POWER', 'DC_VOLTAGE', 'DC_VOLTAGE_DROOP')),
+    ac_control TEXT NOT NULL CHECK (ac_control IN ('UNDEFINED', 'AC_REACTIVE_POWER', 'AC_POWER_FACTOR', 'AC_VOLTAGE')),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     power_factor_weighting_fraction REAL NOT NULL DEFAULT 1.0 CHECK (power_factor_weighting_fraction >= 0),
     voltage_limits TEXT NOT NULL DEFAULT '{"max":999.9,"min":0}' CHECK (json_valid(voltage_limits)),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
-    active_power REAL NOT NULL,
     rating REAL NOT NULL,
     active_power_limits TEXT NOT NULL CHECK (json_valid(active_power_limits)),
     reactive_power_limits TEXT NULL CHECK (json_valid(reactive_power_limits)),
     dc_power_setpoint REAL NULL,
-    dc_voltage_setpoint REAL NULL,
     power_factor_setpoint REAL NULL CHECK (power_factor_setpoint >= -1.0) CHECK (power_factor_setpoint <= 1.0),
+    reactive_power_setpoint REAL NULL,
     CHECK (bus <> dc_bus)
 ) STRICT;
 CREATE INDEX idx_interconnecting_converters_bus ON interconnecting_converters (bus);
@@ -1171,44 +1163,70 @@ DROP TABLE IF EXISTS facts_control_devices;
 CREATE TABLE facts_control_devices (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
-    bus INTEGER NOT NULL REFERENCES balancing_topologies (id) ON DELETE CASCADE,
-    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES balancing_topologies (id),
+    bus INTEGER NOT NULL REFERENCES ac_buses (id) ON DELETE CASCADE,
+    remote_regulated_bus INTEGER NULL CHECK (remote_regulated_bus <> bus) REFERENCES ac_buses (id),
     base_power REAL NOT NULL CHECK (base_power > 0),
     power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     max_reactive_power REAL NOT NULL DEFAULT 9999.0 CHECK (max_reactive_power >= 0),
     shunt_control_type TEXT NOT NULL DEFAULT 'STATCOM' CHECK (shunt_control_type IN ('SVC', 'STATCOM')),
     available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     control_mode TEXT NULL CHECK (control_mode IN ('OOS', 'NML', 'BYP')),
-    max_shunt_current REAL NOT NULL,
-    reactive_power_required REAL NOT NULL
+    max_shunt_current REAL NOT NULL
 ) STRICT;
 CREATE INDEX idx_facts_control_devices_bus ON facts_control_devices (bus);
 CREATE INDEX idx_facts_control_devices_remote_regulated_bus ON facts_control_devices (remote_regulated_bus);
 
--- Balancing topologies for the system: buses (ACBus, DCBus) or larger aggregated
--- regions (LoadZone). load_zone and area reference other rows. load_zone is a
--- same-table reference, so its FK is deferred: a bus row may precede its zone row.
--- Components: ACBus, DCBus, LoadZone
+-- Balancing topologies that aggregate buses: load zones (LoadZone). AC buses are
+-- in ac_buses and DC buses are in dc_buses.
+-- Components: LoadZone
 -- Attributes: peak_active_power, peak_reactive_power, base_power
 -- Not stored: power_units
 DROP TABLE IF EXISTS balancing_topologies;
 CREATE TABLE balancing_topologies (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
+    description TEXT NULL
+) STRICT;
+
+-- AC buses (ACBus). voltage_setpoint and voltage_limits are pu of base_voltage.
+-- load_zone is deferred, so a bus row may precede its zone row.
+-- Components: ACBus
+DROP TABLE IF EXISTS ac_buses;
+CREATE TABLE ac_buses (
+    id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
+    name TEXT NOT NULL UNIQUE,
     area INTEGER NULL REFERENCES planning_regions (id) ON DELETE SET NULL,
     description TEXT NULL,
     base_voltage REAL NULL CHECK (base_voltage > 0),
-    number INTEGER NULL,
-    available INTEGER NULL DEFAULT 1 CHECK (available IN (0, 1)),
+    number INTEGER NOT NULL,
+    available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     bustype TEXT NULL CHECK (bustype IN ('PQ', 'PV', 'REF', 'ISOLATED', 'SLACK')),
-    angle REAL NULL,
-    magnitude REAL NULL,
     voltage_setpoint REAL NULL CHECK (voltage_setpoint > 0),
     voltage_limits TEXT NULL CHECK (json_valid(voltage_limits)),
     load_zone INTEGER NULL REFERENCES balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
-CREATE INDEX idx_balancing_topologies_area ON balancing_topologies (area);
-CREATE INDEX idx_balancing_topologies_load_zone ON balancing_topologies (load_zone);
+CREATE INDEX idx_ac_buses_area ON ac_buses (area);
+CREATE INDEX idx_ac_buses_load_zone ON ac_buses (load_zone);
+
+-- DC buses (DCBus), the is_dc = 1 side of the network. voltage_setpoint and
+-- voltage_limits are in kV.
+-- load_zone is deferred, so a bus row may precede its zone row.
+-- Components: DCBus
+DROP TABLE IF EXISTS dc_buses;
+CREATE TABLE dc_buses (
+    id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
+    name TEXT NOT NULL UNIQUE,
+    area INTEGER NULL REFERENCES planning_regions (id) ON DELETE SET NULL,
+    description TEXT NULL,
+    base_voltage REAL NULL CHECK (base_voltage > 0),
+    number REAL NOT NULL,
+    available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
+    voltage_setpoint REAL NULL CHECK (voltage_setpoint > 0),
+    voltage_limits TEXT NULL CHECK (json_valid(voltage_limits)),
+    load_zone INTEGER NULL REFERENCES balancing_topologies (id) ON DELETE SET NULL DEFERRABLE INITIALLY DEFERRED
+) STRICT;
+CREATE INDEX idx_dc_buses_area ON dc_buses (area);
+CREATE INDEX idx_dc_buses_load_zone ON dc_buses (load_zone);
 
 -- Investment technology options for expansion problems
 -- Components: SupplyTechnology
@@ -1396,6 +1414,7 @@ VALUES
     ('GeographicInfo', 0, 0),
     ('GeometricDistributionForcedOutage', 0, 0),
     ('GroupReserve', 0, 0),
+    ('HybridPowerPlant', 0, 0),
     ('HydroDispatch', 0, 0),
     ('HydroPowerPlant', 0, 0),
     ('HydroPumpTurbine', 0, 0),
@@ -1407,6 +1426,7 @@ VALUES
     ('InterruptibleStandardLoad', 0, 0),
     ('Line', 0, 0),
     ('LoadZone', 0, 0),
+    ('LogicalGenerationUnit', 0, 0),
     ('MotorLoad', 0, 0),
     ('NodalACTransportTechnology', 0, 0),
     ('NodalHVDCTransportTechnology', 0, 0),
@@ -1525,14 +1545,14 @@ VALUES
 -- The table of each entity type, for the entities triggers.
 INSERT INTO entity_type_tables (entity_type, entity_table)
 VALUES
-    ('ACBus', 'balancing_topologies'),
+    ('ACBus', 'ac_buses'),
     ('AggregateTransportTechnology', 'transport_technologies'),
     ('Arc', 'arcs'),
     ('Area', 'planning_regions'),
     ('AreaInterchange', 'transmission_interchanges'),
     ('CombinedCycleBlock', 'plants'),
     ('CombinedCycleFractional', 'plants'),
-    ('DCBus', 'balancing_topologies'),
+    ('DCBus', 'dc_buses'),
     ('DataSource', 'supplemental_attributes'),
     ('DemandRequirement', 'demand_technologies'),
     ('DiscreteControlledACBranch', 'discrete_controlled_ac_branches'),
@@ -1547,6 +1567,7 @@ VALUES
     ('GeographicInfo', 'supplemental_attributes'),
     ('GeometricDistributionForcedOutage', 'supplemental_attributes'),
     ('GroupReserve', 'reserves'),
+    ('HybridPowerPlant', 'plants'),
     ('HydroDispatch', 'hydro_generators'),
     ('HydroPowerPlant', 'plants'),
     ('HydroPumpTurbine', 'hydro_generators'),
@@ -1558,6 +1579,7 @@ VALUES
     ('InterruptibleStandardLoad', 'loads'),
     ('Line', 'transmission_lines'),
     ('LoadZone', 'balancing_topologies'),
+    ('LogicalGenerationUnit', 'thermal_generators'),
     ('MotorLoad', 'loads'),
     ('NodalACTransportTechnology', 'transport_technologies'),
     ('NodalHVDCTransportTechnology', 'transport_technologies'),

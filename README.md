@@ -132,7 +132,7 @@ them:
 | `allowed_units` | The units permitted for each quantity kind (e.g. `MW` for `ActivePower`). |
 | `unit_conventions` | The column→(quantity_kind, unit) map: one row per physical column, JSON-path "column" (e.g. `operation_cost.fixed`), or attribute-name convention. |
 | `unit_basis_rules` | For each of the 9 quantity kinds that ever carry `pu`, the base expression that resolves it (e.g. `Resistance` → `base_voltage^2/base_power`). |
-| `column_units` (view) | Joins `unit_conventions` with `quantity_kinds` and `unit_basis_rules` to show table, column, unit, quantity, dimension, and base references in one place. |
+| `column_units` (view) | Joins `unit_conventions` with `quantity_kinds` and `unit_basis_rules` to show table, column, unit, quantity, dimension, discriminators, and base references in one place. |
 
 **Columns vs. `attributes`.** `schema/sql_codegen_map.json` places every property of every
 mapped component: a column, an `attributes` row, a split into DB-only columns, or not
@@ -163,7 +163,8 @@ To resolve any column's unit:
    `table_name`/`column_name`.
 2. **If more than one row comes back**, the column is discriminated — each row names a
    `discriminator_column` (e.g. `parameter_units`, `admittance_units`, `power_units`); match it
-   against that same column's value on the row you're reading.
+   against that same column's value on the row you're reading. When a row also names a
+   `discriminator_column_2` (e.g. `production_cost.energy_input_units`), match both values.
 3. **Read the matched row's `unit`.** If it is `pu`, resolve it against the base column on
    the *same row* — `base_power` for power/impedance quantities, `base_voltage` for voltage
    quantities — never a system-wide table.
@@ -435,7 +436,7 @@ equals the manifest's `schema_user_version`.
   A row that names its owner with another type or category raises.
   A `NonSequentialTimeSeries` is reported, not written: GridDB has no column for its `timestamps_uri`.
   A `DeterministicSingleTimeSeries` is reported, not written: it is a view over its `SingleTimeSeries`' array, which a consumer derives again with `transform_single_time_series!`.
-  A reference to one (an `association_id`, a `*_association_id` or a `fuel_cost_time_series`) is written as its source's id: the series with the same owner, name, features and `uri`.
+  A reference to one (an `association_id` or a `*_association_id`) is written as its source's id: the series with the same owner, name, features and `uri`.
   A reference that names no stored association (a reported series, or one the document does not hold) is reported under `dangling_time_series_references`, and strict raises. The view of the same name lists them in the file.
   Their values come from the document's HDF5 sidecar (`time_series_storage_file`, or `time_series=` / `--time-series`): the Python or Julia SDK has infrastore export them as its SQLite tables under a prefix of their own, in the same transaction as the rest of the document.
   Each sidecar is a `time_series_stores` row, and its export's prefix is `ts_<store id>_`.

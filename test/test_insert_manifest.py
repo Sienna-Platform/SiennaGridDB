@@ -144,8 +144,8 @@ def test_attribute_units(manifest):
     assert lcc["rectifier_rc"]["unit_field"] is None
     assert lcc["rectifier_rc"]["arms"] == {"": {"unit": "ohm", "quantity_kind": "Resistance"}}
     vsc = _attributes(manifest, "TwoTerminalVSCLine")
-    assert vsc["reactive_power_to"]["unit_field"] == "power_units"
-    assert vsc["reactive_power_to"]["arms"] == {
+    assert vsc["reactive_power_setpoint_to"]["unit_field"] == "power_units"
+    assert vsc["reactive_power_setpoint_to"]["arms"] == {
         "COMPONENT_BASE": {"unit": "pu", "quantity_kind": "ReactivePower"},
         "NATURAL_UNITS": {"unit": "MVAr", "quantity_kind": "ReactivePower"},
     }

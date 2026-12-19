@@ -5,7 +5,7 @@ Two things are pinned here. First, every Source and FixedAdmittance field the
 schemas define now has somewhere to live, so a loader never has to drop one.
 Second, a variable-cost payload's unit follows the curve form it declares:
 INPUT_OUTPUT is a cost rate (USD/h), INCREMENTAL and AVERAGE_RATE are per-energy
-(USD/MWh), and a FuelCurve carries a heat rate. Piecewise function data must
+(USD/MWh), and an EnergyInputCurve carries a rate of its energy_input_units. Piecewise function data must
 survive storage unaltered -- the DB is the interchange format, so flattening a
 curve on the way in would lose the model."""
 
@@ -45,8 +45,10 @@ PIECEWISE_IO_COST = {
 
 
 def make_bus(conn, bus_id, name):
-    make_entity(conn, bus_id, "balancing_topologies", "ACBus", is_topology=1)
-    conn.execute("INSERT INTO balancing_topologies(id, name) VALUES (?, ?)", (bus_id, name))
+    make_entity(conn, bus_id, "ac_buses", "ACBus", is_topology=1)
+    conn.execute(
+        "INSERT INTO ac_buses(id, name, number) VALUES (?, ?, ?)", (bus_id, name, bus_id)
+    )
     return bus_id
 
 
@@ -164,7 +166,7 @@ CURVE_FORM_EXPECTATIONS = [
         "thermal_generators",
         "production_cost",
         "INCREMENTAL",
-        "FUEL",
+        "MMBtu",
         "HeatRate",
         "MMBtu/MWh",
     ),
@@ -236,17 +238,25 @@ def test_input_output_and_incremental_units_differ(db):
     assert units["INCREMENTAL"] == "USD/MWh"
 
 
-def test_fuel_input_output_is_deliberately_unregistered(db):
-    """A FuelCurve input-output y is MMBtu/h, absent from the unit vocabulary.
-    Recorded in coverage_decisions.json as an upstream prerequisite; if someone
-    adds the pair upstream, this test is the reminder to register the arm."""
-    row = db.execute(
-        """SELECT 1 FROM unit_conventions
-           WHERE column_name = 'production_cost'
-             AND discriminator_value = 'INPUT_OUTPUT'
-             AND discriminator_value_2 = 'FUEL'"""
-    ).fetchone()
-    assert row is None
+def test_energy_input_curve_units_follow_energy_input_units(db):
+    """An EnergyInputCurve y axis is its energy_input_units per hour (INPUT_OUTPUT)
+    or per MWh (INCREMENTAL, AVERAGE_RATE), for each of the five input units."""
+    units = {
+        (r[0], r[1]): r[2]
+        for r in db.execute(
+            """SELECT discriminator_value, discriminator_value_2, unit
+               FROM unit_conventions
+               WHERE table_name = 'thermal_generators'
+                 AND column_name = 'production_cost'
+                 AND discriminator_column_2 = 'production_cost.energy_input_units'"""
+        ).fetchall()
+    }
+    expected = {}
+    for unit in ("MMBtu", "GJ", "L", "m3", "km3"):
+        expected[("INPUT_OUTPUT", unit)] = f"{unit}/h"
+        expected[("INCREMENTAL", unit)] = f"{unit}/MWh"
+        expected[("AVERAGE_RATE", unit)] = f"{unit}/MWh"
+    assert units == expected
 
 
 def test_storage_units_registers_its_real_curve_paths(db):
@@ -360,10 +370,12 @@ def test_source_base_voltage_must_be_positive(fresh_db):
 # production_cost: the payload must say which kind of curve it is
 
 
-def fuel_curve(fuel_cost=4.0, curve_type="INCREMENTAL", fuel_cost_time_series=None):
+def energy_input_curve(energy_input_cost=4.0, curve_type="INCREMENTAL"):
     curve = {
-        "variable_cost_type": "FUEL",
+        "variable_cost_type": "ENERGY_INPUT",
         "power_units": NATURAL,
+        "energy_input_units": "MMBtu",
+        "energy_input_cost_units": "USD/MMBtu",
         "value_curve": {
             "curve_type": curve_type,
             "function_data": {
@@ -373,53 +385,57 @@ def fuel_curve(fuel_cost=4.0, curve_type="INCREMENTAL", fuel_cost_time_series=No
             },
         },
     }
-    if fuel_cost is not None:
-        curve["fuel_cost"] = fuel_cost
-    if fuel_cost_time_series is not None:
-        curve["fuel_cost_time_series"] = fuel_cost_time_series
+    if energy_input_cost is not None:
+        curve["energy_input_cost"] = energy_input_cost
     return curve
 
 
-def test_fuel_curve_is_accepted_and_self_describing(fresh_db):
-    """A FuelCurve stores its own discriminator, so a reader never guesses."""
+def test_energy_input_curve_is_accepted_and_self_describing(fresh_db):
+    """An EnergyInputCurve stores its own discriminator, so a reader never guesses."""
     bus = make_bus(fresh_db, 1, "bus-1")
-    insert_thermal(fresh_db, 2, bus, fuel_curve())
+    insert_thermal(fresh_db, 2, bus, energy_input_curve())
     row = fresh_db.execute(
         """SELECT json_extract(production_cost, '$.variable_cost_type'),
-                  json_extract(production_cost, '$.fuel_cost')
+                  json_extract(production_cost, '$.energy_input_cost'),
+                  json_extract(production_cost, '$.energy_input_units')
            FROM thermal_generators WHERE id = 2"""
     ).fetchone()
-    assert row == ("FUEL", 4.0)
+    assert row == ("ENERGY_INPUT", 4.0, "MMBtu")
 
 
-def test_fuel_curve_without_any_fuel_price_is_rejected(fresh_db):
-    """A heat rate with no fuel price at all cannot be turned into money."""
+def test_energy_input_curve_without_a_price_is_rejected(fresh_db):
+    """An energy input with no price cannot be turned into money."""
     bus = make_bus(fresh_db, 1, "bus-1")
     with pytest.raises(sqlite3.IntegrityError):
-        insert_thermal(fresh_db, 2, bus, fuel_curve(fuel_cost=None))
+        insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=None))
 
 
-def test_fuel_curve_with_time_series_price_is_accepted(fresh_db):
-    """A time-varying price is a valid FuelCurve."""
+@pytest.mark.parametrize(
+    "price", [{"foo": 1}, "4.0", {"association_id": "77"}, [4.0], True]
+)
+def test_energy_input_curve_with_a_malformed_price_is_rejected(fresh_db, price):
+    """The price is a number or a ScalarTimeSeriesReference, nothing else."""
+    bus = make_bus(fresh_db, 1, "bus-1")
+    with pytest.raises(sqlite3.IntegrityError):
+        insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=price))
+
+
+def test_energy_input_curve_with_an_integer_price_is_accepted(fresh_db):
+    bus = make_bus(fresh_db, 1, "bus-1")
+    insert_thermal(fresh_db, 2, bus, energy_input_curve(energy_input_cost=4))
+
+
+def test_energy_input_curve_with_time_series_price_is_accepted(fresh_db):
+    """A time-varying price is a ScalarTimeSeriesReference in energy_input_cost."""
     bus = make_bus(fresh_db, 1, "bus-1")
     insert_thermal(
-        fresh_db, 2, bus, fuel_curve(fuel_cost=None, fuel_cost_time_series=77)
+        fresh_db, 2, bus, energy_input_curve(energy_input_cost={"association_id": 77})
     )
     (stored,) = fresh_db.execute(
-        "SELECT json_extract(production_cost, '$.fuel_cost_time_series') "
+        "SELECT json_extract(production_cost, '$.energy_input_cost.association_id') "
         "FROM thermal_generators WHERE id = 2"
     ).fetchone()
     assert stored == 77
-
-
-def test_fuel_curve_with_both_prices_is_rejected(fresh_db):
-    """Exactly one of the two is set. Upstream says so only in prose, so this
-    CHECK is the only place the rule is enforced."""
-    bus = make_bus(fresh_db, 1, "bus-1")
-    with pytest.raises(sqlite3.IntegrityError):
-        insert_thermal(
-            fresh_db, 2, bus, fuel_curve(fuel_cost=4.0, fuel_cost_time_series=77)
-        )
 
 
 @pytest.mark.parametrize(
@@ -453,12 +469,12 @@ def test_unknown_curve_type_is_still_rejected(fresh_db):
     """The enum stays closed."""
     bus = make_bus(fresh_db, 1, "bus-1")
     with pytest.raises(sqlite3.IntegrityError):
-        insert_thermal(fresh_db, 2, bus, fuel_curve(curve_type="TIME_SERIES_GUESS"))
+        insert_thermal(fresh_db, 2, bus, energy_input_curve(curve_type="TIME_SERIES_GUESS"))
 
 
 def test_unknown_variable_cost_type_is_rejected(fresh_db):
     bus = make_bus(fresh_db, 1, "bus-1")
-    cost = fuel_curve()
+    cost = energy_input_curve()
     cost["variable_cost_type"] = "GUESS"
     with pytest.raises(sqlite3.IntegrityError):
         insert_thermal(fresh_db, 2, bus, cost)
@@ -513,16 +529,16 @@ def test_production_cost_cannot_be_written_directly(fresh_db):
         )
 
 
-def test_renewable_production_cost_rejects_fuel(fresh_db):
+def test_renewable_production_cost_rejects_energy_input(fresh_db):
     """The schemas make RenewableGenerationCost.variable_operation_cost a
-    CostCurve; FUEL has no registered unit here."""
+    CostCurve; ENERGY_INPUT has no registered unit here."""
     bus = make_bus(fresh_db, 1, "bus-1")
     fresh_db.execute("INSERT OR IGNORE INTO prime_mover_types(name) VALUES ('PV')")
     make_entity(fresh_db, 2, "renewable_generators", "RenewableDispatch")
     operation_cost = {
         "cost_type": "RENEWABLE",
         "fixed": 0,
-        "variable_operation_cost": fuel_curve(),
+        "variable_operation_cost": energy_input_curve(),
     }
     with pytest.raises(sqlite3.IntegrityError):
         fresh_db.execute(
@@ -538,7 +554,7 @@ def test_generators_are_queryable_by_curve_kind(fresh_db):
     """The point of a first-class column: select on how the cost is expressed."""
     bus = make_bus(fresh_db, 1, "bus-1")
     insert_thermal(fresh_db, 2, bus, PIECEWISE_IO_COST)
-    insert_thermal(fresh_db, 3, bus, fuel_curve())
+    insert_thermal(fresh_db, 3, bus, energy_input_curve())
     kinds = dict(
         fresh_db.execute(
             """SELECT json_extract(production_cost, '$.variable_cost_type'),
@@ -546,7 +562,7 @@ def test_generators_are_queryable_by_curve_kind(fresh_db):
                FROM thermal_generators GROUP BY 1"""
         ).fetchall()
     )
-    assert kinds == {"COST": 1, "FUEL": 1}
+    assert kinds == {"COST": 1, "ENERGY_INPUT": 1}
 
 
 def test_every_generator_table_has_production_cost(db):

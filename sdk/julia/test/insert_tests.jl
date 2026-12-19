@@ -122,13 +122,13 @@ end
 @testset "unsupported type" begin
     mktempdir() do dir
         fresh(dir) do db
-            hybrid = [Dict{String, Any}("id" => 1)]
-            report = insert_components!(db, "HybridSystem", hybrid)
-            @test report.unsupported == Dict("HybridSystem" => 1)
+            unmapped = [Dict{String, Any}("id" => 1)]
+            report = insert_components!(db, "BilateralTransaction", unmapped)
+            @test report.unsupported == Dict("BilateralTransaction" => 1)
             @test_throws InsertError insert_components!(
                 db,
-                "HybridSystem",
-                hybrid;
+                "BilateralTransaction",
+                unmapped;
                 strict=true,
             )
         end
@@ -435,7 +435,7 @@ if HAS_GOLDEN
                 row = first(
                     DBInterface.execute(
                         db,
-                        "SELECT base_voltage FROM balancing_topologies",
+                        "SELECT base_voltage FROM ac_buses",
                     ),
                 )
                 @test ismissing(row[1])

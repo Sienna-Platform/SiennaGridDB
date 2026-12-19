@@ -202,12 +202,12 @@ def test_branch_parameter_columns_store_values(fresh_db):
         # arc endpoints must be topology-type entities (is_topology = 1).
         fresh_db.execute("INSERT OR IGNORE INTO entity_types(name, is_topology) VALUES ('bus', 1)")
         fresh_db.execute(
-            "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'balancing_topologies')"
+            "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'ac_buses')"
         )
         for eid in (a, b):
             fresh_db.execute(
                 "INSERT INTO entities(id, entity_table, entity_type) "
-                "VALUES (?, 'balancing_topologies', 'bus')",
+                "VALUES (?, 'ac_buses', 'bus')",
                 (eid,),
             )
         fresh_db.execute("INSERT INTO arcs(id, from_id, to_id) VALUES (?, ?, ?)", (arc, a, b))
@@ -298,12 +298,12 @@ def test_discrete_controlled_ac_branches_store_and_reject_invalid(fresh_db):
     make_entity(fresh_db, arc, entity_table="arcs")
     fresh_db.execute("INSERT OR IGNORE INTO entity_types(name, is_topology) VALUES ('bus', 1)")
     fresh_db.execute(
-        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'balancing_topologies')"
+        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'ac_buses')"
     )
     for eid in (a, b):
         fresh_db.execute(
             "INSERT INTO entities(id, entity_table, entity_type) "
-            "VALUES (?, 'balancing_topologies', 'bus')",
+            "VALUES (?, 'ac_buses', 'bus')",
             (eid,),
         )
     fresh_db.execute("INSERT INTO arcs(id, from_id, to_id) VALUES (?, ?, ?)", (arc, a, b))
@@ -339,12 +339,12 @@ def test_series_compensators_store_bypassed_flag(fresh_db):
     make_entity(fresh_db, arc, entity_table="arcs")
     fresh_db.execute("INSERT OR IGNORE INTO entity_types(name, is_topology) VALUES ('bus', 1)")
     fresh_db.execute(
-        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'balancing_topologies')"
+        "INSERT OR IGNORE INTO entity_type_tables VALUES ('bus', 'ac_buses')"
     )
     for eid in (a, b):
         fresh_db.execute(
             "INSERT INTO entities(id, entity_table, entity_type) "
-            "VALUES (?, 'balancing_topologies', 'bus')",
+            "VALUES (?, 'ac_buses', 'bus')",
             (eid,),
         )
     fresh_db.execute("INSERT INTO arcs(id, from_id, to_id) VALUES (?, ?, ?)", (arc, a, b))
@@ -372,8 +372,10 @@ def test_out_of_area_load_cannot_be_deleted(fresh_db):
     from test_unit_registry import make_entity
 
     bus, area, listed, unlisted = 701, 702, 703, 704
-    make_entity(fresh_db, bus, entity_table="balancing_topologies", entity_type="bus", is_topology=1)
-    fresh_db.execute("INSERT INTO balancing_topologies(id, name, base_voltage) VALUES (?, 'b', 230.0)", (bus,))
+    make_entity(fresh_db, bus, entity_table="ac_buses", entity_type="bus", is_topology=1)
+    fresh_db.execute(
+        "INSERT INTO ac_buses(id, name, number, base_voltage) VALUES (?, 'b', 1, 230.0)", (bus,)
+    )
     make_entity(fresh_db, area, entity_table="planning_regions", entity_type="Area")
     fresh_db.execute(
         "INSERT INTO planning_regions(id, name, base_power, power_units) "
@@ -434,9 +436,8 @@ def test_transformer_circuits_columns_and_units(fresh_db):
         ).fetchall()
     )
     # r/x are absent here on purpose: they carry a parameter_units discriminator,
-    # asserted separately below. rating/rating_b/rating_c/active_power_flow/
-    # reactive_power_flow are likewise absent: they carry a power_units
-    # discriminator, also asserted separately below.
+    # asserted separately below. rating/rating_b/rating_c are likewise absent:
+    # they carry a power_units discriminator, also asserted separately below.
     assert registered == {
         ("tap", "Dimensionless", "1"),
         ("alpha", "Angle", "rad"),
@@ -476,10 +477,6 @@ def test_transformer_circuits_columns_and_units(fresh_db):
         ("rating_b", "NATURAL_UNITS"): ("ApparentPower", "MVA"),
         ("rating_c", "COMPONENT_BASE"): ("ApparentPower", "pu"),
         ("rating_c", "NATURAL_UNITS"): ("ApparentPower", "MVA"),
-        ("active_power_flow", "COMPONENT_BASE"): ("ActivePower", "pu"),
-        ("active_power_flow", "NATURAL_UNITS"): ("ActivePower", "MW"),
-        ("reactive_power_flow", "COMPONENT_BASE"): ("ReactivePower", "pu"),
-        ("reactive_power_flow", "NATURAL_UNITS"): ("ReactivePower", "MVAr"),
         ("operational_flow_limit", "COMPONENT_BASE"): ("ActivePower", "pu"),
         ("operational_flow_limit", "NATURAL_UNITS"): ("ActivePower", "MW"),
         ("controlled_active_power_flow_limits", "COMPONENT_BASE"): ("ActivePower", "pu"),
