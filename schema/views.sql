@@ -47,6 +47,8 @@ SELECT
     qt.dimension,
     uc.discriminator_column,
     uc.discriminator_value,
+    uc.discriminator_column_2,
+    uc.discriminator_value_2,
     uc.description,
     uc.base_power_ref,
     uc.base_voltage_ref,
@@ -237,8 +239,8 @@ WHERE
             AND sa.entity_id = o.device_id
     );
 
--- Every time series reference in a stored payload (association_id,
--- *_association_id, fuel_cost_time_series) no association resolves; empty after
+-- Every time series reference in a stored payload (association_id or
+-- *_association_id) no association resolves; empty after
 -- a complete insert. test_dangling_view_covers_every_reference_column checks it.
 CREATE VIEW IF NOT EXISTS dangling_time_series_references AS
 WITH
@@ -307,7 +309,7 @@ WHERE
     AND t.type IN ('integer', 'real')
     -- A bare integer payload has no key: its column (or attribute) names it.
     AND (
-        coalesce(t.key, p.source_column) IN ('association_id', 'fuel_cost_time_series')
+        coalesce(t.key, p.source_column) = 'association_id'
         OR coalesce(t.key, p.source_column) GLOB '*_association_id'
     )
     AND NOT EXISTS (

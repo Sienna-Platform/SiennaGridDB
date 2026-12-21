@@ -123,7 +123,8 @@ def synthetic_document(conn, schemas_path):
     dc_arc.update(from_id=dc_buses[0], to_id=dc_buses[1])
     circuits = iter(row_ids("TransformerCircuit"))
     pools = {
-        "balancing_topologies": ac_buses[0],
+        "ac_buses": ac_buses[0],
+        "dc_buses": dc_buses[0],
         "planning_regions": row_ids("Area")[0],
         "arcs": ac_arc["id"],
     }

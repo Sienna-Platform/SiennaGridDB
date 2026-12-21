@@ -50,7 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: Sienna-Platform/power-openapi-models
-          ref: 564e3495c3cc5e7bc4b6070acf5f1fde933d81c8
+          ref: 81a1e67bcd04f37024d4cbd99d450cdeab7fefda
           path: power-openapi-models
           fetch-depth: 1
 

@@ -52,7 +52,7 @@ to exactly one of:
 Column overrides (all optional):
   column      DB column name (default: the property name)
   sql         raw declaration for a DB-only column with no schema property
-  references  foreign-key target, e.g. "balancing_topologies (id) ON DELETE CASCADE"
+  references  foreign-key target, e.g. "ac_buses (id) ON DELETE CASCADE"
   not_null    force NOT NULL (true) or NULL (false)
   default     replace the schema default (null removes it)
   checks      extra CHECK expressions

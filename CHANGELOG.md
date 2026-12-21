@@ -7,6 +7,70 @@ release as MAJOR*10000 + MINOR*100 + PATCH.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-19
+
+Built from SiennaSchemas v0.6.1. `PRAGMA user_version = 601`. A database built from 0.5.x
+does not read at 0.6.0: build it again from a 0.6 document.
+
+### Schema
+
+- Setpoints replace the solved power flow state.
+  - `active_power` and `reactive_power` are `active_power_setpoint` and
+    `reactive_power_setpoint` on `thermal_generators`, `renewable_generators`,
+    `hydro_generators`, `storage_units` and `sources`. They are nullable and have no default:
+    `NULL` means that the source gives no setpoint.
+  - `renewable_generators.power_factor` is `power_factor_setpoint`, nullable, in [0, 1].
+  - `synchronous_condensers.reactive_power` is `reactive_power_setpoint`. The table gets
+    `control_mode` and `reactive_power_range_limits`.
+  - `transmission_interchanges.active_power_flow` is `scheduled_transfer`.
+  - `switched_admittance.solved_admittance` is `admittance_setting`.
+  - `interconnecting_converters` gets `reactive_power_setpoint`. `dc_control` and `ac_control`
+    are required and have no default; `UNDEFINED` is a value of each.
+  - The attribute `active_power_pump` is `active_power_pump_setpoint`, and the VSC attributes
+    `reactive_power_from` and `reactive_power_to` are `reactive_power_setpoint_from` and
+    `reactive_power_setpoint_to`.
+- Removed the solved state: `active_power_flow` and `reactive_power_flow` on
+  `transmission_lines`, `generic_arc_impedances`, `series_compensators`,
+  `transformer_circuits` and `tmodel_hvdc_lines`; the bus `angle` and `magnitude`; `interconnecting_converters.active_power` and `dc_voltage_setpoint`;
+  `facts_control_devices.reactive_power_required`; and the attributes `dc_current`,
+  `rectifier_delay_angle` and `inverter_extinction_angle`.
+- `two_terminal_hvdc_lines.active_power_flow` is removed. The generic line's
+  `active_power_setpoint` is an attribute, because LCC and VSC lines have no such field.
+- `LogicalGenerationUnit` rows go in `thermal_generators`. `HybridPowerPlant` rows go in
+  `plants`, with their members in `plant_associations`. `HybridSystem` is removed.
+- `FuelCurve` is `EnergyInputCurve`. The `operation_cost` CHECKs on `thermal_generators` and
+  `hydro_generators` accept `variable_cost_type` `ENERGY_INPUT` (was `FUEL`), and an
+  `EnergyInputCurve` must have an `energy_input_cost`: a number, or an object with an integer
+  `association_id`. The CHECKs reject all other shapes.
+- The `production_cost` conventions of an `EnergyInputCurve` use `energy_input_units` as the
+  second discriminator. Each of the five input units (`MMBtu`, `GJ`, `L`, `m3`, `km3`) has a
+  convention: a rate per hour for `INPUT_OUTPUT`, and an amount per MWh for `INCREMENTAL` and
+  `AVERAGE_RATE`. The per-MWh volume units use the quantity kind `VolumePerEnergy`.
+- The `column_units` view shows `discriminator_column_2` and `discriminator_value_2`. Each row
+  of the view is now unique.
+- The `inflow`, `outflow` and `spillage_limits` of a `HEAD` reservoir are in `m3/s` (was
+  `m/s`).
+- AC buses and DC buses have their own tables: `ac_buses` (`ACBus`) and `dc_buses` (`DCBus`).
+  `balancing_topologies` keeps only `LoadZone`. The `voltage_setpoint` and `voltage_limits`
+  conventions are pu of `base_voltage` on `ac_buses` and kV on `dc_buses`. `number` is
+  `NOT NULL` on both bus tables.
+- Each bus foreign key references the table of its bus type: `dc_bus` references `dc_buses`,
+  and the other bus columns (`balancing_topology`, `remote_regulated_bus`, `regulated_bus`
+  and `star_bus`) reference `ac_buses`. A device row can no longer name a DC bus or a load
+  zone as its AC bus.
+- The VSC attributes `remote_regulated_bus_from` and `remote_regulated_bus_to` of
+  `two_terminal_hvdc_lines` list `ac_buses` ids. Triggers on `attributes`, not foreign keys,
+  reject other ids and block the delete of a listed bus.
+- `dangling_time_series_references` no longer reads `fuel_cost_time_series`. An
+  `energy_input_cost` time series is an `association_id`.
+
+### Insert SDKs
+
+- The Python, Julia and TypeScript SDKs no longer treat `fuel_cost_time_series` as a time
+  series reference.
+- The Julia SDK requires PowerOpenAPIModels 0.6. CI tests the SDKs against PowerOpenAPIModels
+  at `8faf128` (0.6.1) and power-openapi-models at v0.6.1 (`81a1e67`).
+
 ## [0.5.0] - 2026-11-16
 
 Built from SiennaSchemas v0.5.0. `PRAGMA user_version = 500`.
@@ -253,7 +317,8 @@ consumer. Every later schema or registry change bumps it from here.
 - 14 of 52 tables are not `STRICT`, so declared numeric columns on those tables accept
   text.
 
-[Unreleased]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Sienna-Platform/SiennaGridDB/compare/v0.2.0...v0.3.0
