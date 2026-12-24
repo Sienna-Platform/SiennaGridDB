@@ -18,24 +18,25 @@ assert-sqlite-version:
     fi
 
 create-schema db=db-name: assert-sqlite-version
-    @echo "Creating schema"
+    @echo "Creating new database file {{db}}"
     @touch {{db}} && rm {{db}}
+    @echo "Creating schema"
     @{{sqlite-command}} {{db}} < schema/schema.sql
 
-create-triggers db=db-name: create-schema
+create-triggers db=db-name: (create-schema db)
     @echo "Adding triggers to schema"
     @{{sqlite-command}} {{db}} < schema/triggers.sql
 
-create-unit-registry db=db-name: create-triggers
+create-unit-registry db=db-name: (create-triggers db)
     @echo "Populating unit registry"
     @{{sqlite-command}} {{db}} < schema/unit_registry.sql
 
-create-views db=db-name: create-unit-registry
+create-views db=db-name: (create-unit-registry db)
     @echo "Adding views to schema"
     @{{sqlite-command}} {{db}} < schema/views.sql
 
-new-db db=db-name: create-schema create-triggers create-unit-registry create-views
-    @{{sqlite-command}} {{sqlite-options}} {{db}} "select count(*) from entities;"
+new-db db=db-name: (create-views db)
+   @{{sqlite-command}} {{sqlite-options}} {{db}} "select count(*) from entity_types;"
 
 # Regenerate the component tables in schema.sql and their unit conventions from the schemas.
 generate-schema schemas="../SiennaSchemas":
