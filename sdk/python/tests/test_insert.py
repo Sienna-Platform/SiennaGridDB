@@ -592,6 +592,22 @@ def test_strict_refuses_a_dropped_value(tmp_path):
     assert count(conn, "entities") == 0
 
 
+SERIES_IDS = json.loads((REPO_ROOT / "test" / "series_id_vectors.json").read_text("utf-8"))
+
+
+def test_a_new_series_never_gets_an_id_that_a_stored_reference_names(conn):
+    griddb.insert_document(conn, SERIES_IDS["first"])
+    griddb.insert_document(conn, SERIES_IDS["second"])
+    rows = conn.execute("SELECT id FROM time_series_associations ORDER BY id").fetchall()
+    assert [row[0] for row in rows] == SERIES_IDS["series_ids"]
+    for attribute, series in SERIES_IDS["references"].items():
+        query = (
+            "SELECT json_extract(value, '$.geo_json.association_id') "
+            "FROM supplemental_attributes WHERE id = ?"
+        )
+        assert conn.execute(query, (int(attribute),)).fetchone()[0] == series, attribute
+
+
 def test_a_negative_zero_is_stored_as_zero():
     # Newer SQLite builds keep the sign, so check the parameter and not the column.
     assert str(encode("real", -0.0)) == "0.0"

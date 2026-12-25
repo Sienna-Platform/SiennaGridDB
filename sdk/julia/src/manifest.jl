@@ -50,6 +50,7 @@ struct TimeSeriesPlan
     feature_sql::String
     unsupported_types::Dict{String, String}
     id_offset_sql::String
+    named_ids_sql::String
     store_sql::String
     store_rows_sql::String
     values_prefix_sql::String
@@ -148,6 +149,7 @@ function parse_manifest(raw::AbstractDict)
         ts["feature_sql"],
         Dict{String, String}(ts["unsupported_types"]),
         ts["id_offset_sql"],
+        ts["named_ids_sql"],
         ts["store_sql"],
         ts["store_rows_sql"],
         ts["values_prefix_sql"],

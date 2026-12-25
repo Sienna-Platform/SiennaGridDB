@@ -378,6 +378,26 @@ function write_supplemental!(cache, table::AbstractString, attr_type, attr, what
     return nothing
 end
 
+"""
+What the stored ids of the series exceed those of the document by: past every stored id,
+and then on until no series gets an id that a stored reference names and no series has.
+"""
+function series_offset(db, ts, series)
+    offset = Int(scalar(db, ts.id_offset_sql))
+    new = Int[
+        Int(row["association_id"]) for
+        row in series if is_int_value(get(row, "association_id", missing))
+    ]
+    if isempty(new)
+        return offset
+    end
+    named = Set{Int}(Int(row[1]) for row in DBInterface.execute(db, ts.named_ids_sql))
+    while any(id -> (id + offset) in named, new)
+        offset += 1
+    end
+    return offset
+end
+
 # A foreign key cannot reach into JSON, so the insert is the only place that sees a payload
 # reference to an association it does not store. Ids are the document's own: a reference
 # to a derived series resolves to its stored source.
@@ -502,7 +522,7 @@ function insert_document_rows!(
     # Read inside the savepoint, so no other writer can store ids past it first. Series ids
     # move past every id stored, and references to a derived series name its source, which
     # GridDB stores instead.
-    offset = Int(scalar(db, m.time_series.id_offset_sql))
+    offset = series_offset(db, m.time_series, series)
     remap = SeriesRemap(sources, offset)
     plans =
         [(plan, Any[remap_references(o, remap) for o in objs]) for (plan, objs) in plans]

@@ -332,5 +332,5 @@ cargo test
 GRIDDB_CATS=/path/CATS_griddb.json cargo test --release cats -- --ignored --nocapture
 ```
 
-The tests compare with the Python SDK. Thus they need `python3` and `power-openapi-models`
-beside the repository.
+The tests compare with the Python SDK. Thus they need `python3` and `power-openapi-models`.
+Put `power-openapi-models` inside the repository, as CI does, or beside it.

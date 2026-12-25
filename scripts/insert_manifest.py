@@ -47,6 +47,11 @@ TIME_SERIES_ID_OFFSET_SQL = (
     "coalesce((SELECT max(id) FROM time_series_associations), 0))"
 )
 
+# The series ids that a stored payload names and no series has; a new series must not get one.
+TIME_SERIES_NAMED_IDS_SQL = (
+    "SELECT CAST(association_id AS INTEGER) FROM dangling_time_series_references"
+)
+
 ENCODING_BY_KIND = {
     "integer": "int",
     "number": "real",
@@ -416,6 +421,7 @@ def time_series_entry(conn, schemas_root, spec, schema_dir):
         ),
         "unsupported_types": spec["unsupported_types"],
         "id_offset_sql": TIME_SERIES_ID_OFFSET_SQL,
+        "named_ids_sql": TIME_SERIES_NAMED_IDS_SQL,
         "store_sql": "INSERT INTO time_series_stores (id_offset, sidecar) VALUES (?, ?)",
         # Tagged by the ids this document's insert just wrote, given as a JSON array.
         "store_rows_sql": (

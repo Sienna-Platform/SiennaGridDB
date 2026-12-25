@@ -686,6 +686,31 @@ test("each dropped value is in the report", () => {
   }
 });
 
+const SERIES_IDS = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../../../test/series_id_vectors.json", import.meta.url)), "utf-8"),
+);
+
+test("a new series never gets an id that a stored reference names", () => {
+  const db = fresh();
+  insertDocument(db, SERIES_IDS.first);
+  insertDocument(db, SERIES_IDS.second);
+  const ids = db.prepare("SELECT id FROM time_series_associations ORDER BY id").pluck().all();
+  expect(ids).toEqual(SERIES_IDS.series_ids);
+  const query =
+    "SELECT json_extract(value, '$.geo_json.association_id') FROM supplemental_attributes WHERE id = ?";
+  for (const [attribute, series] of Object.entries(SERIES_IDS.references)) {
+    expect(db.prepare(query).pluck().get(Number(attribute)), attribute).toBe(series);
+  }
+});
+
+test("the report counts a key that names a member of an object", () => {
+  const bus = { ...loneBus(golden()), constructor: 1, ...JSON.parse('{"__proto__": 2}') };
+  const report = insertDocument(fresh(), { components: { ACBus: [bus], constructor: [{ id: 999 }] } });
+  const json = JSON.stringify(report);
+  expect(json).toContain('"skipped_fields":{"ACBus":{"__proto__":1,"constructor":1}}');
+  expect(json).toContain('"unsupported":{"constructor":1}');
+});
+
 test("strict refuses a dropped value", () => {
   const db = fresh();
   for (const doc of [DROPPED.document, ...DROPPED.strict_refuses]) {

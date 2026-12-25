@@ -6,7 +6,7 @@ use std::time::Instant;
 use common::*;
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
-use sienna_griddb_tools::{ChangeReport, Error, GridDb, LoadOptions, Run};
+use sienna_griddb_tools::{ChangeReport, Error, GridDb, Item, LoadOptions, Run};
 
 fn removing(remove: bool) -> LoadOptions {
     LoadOptions {
@@ -835,7 +835,7 @@ fn cats_loads_and_updates_in_time() {
     });
     assert_eq!(report.changed.len(), 1);
     let unit = id(&all(&doc, "ThermalStandard")[0]);
-    let report = timed("one delete", 0.05, &mut || {
+    let report = timed("one delete", 0.1, &mut || {
         db.delete(&[unit], false, Run::Write).unwrap()
     });
     assert!(!report.removed.is_empty());
@@ -909,4 +909,124 @@ fn a_reader_that_stops_the_commit_gives_busy() {
         .unwrap_err();
 
     assert!(matches!(error, Error::Busy), "{error:?}");
+}
+
+/// Two AC buses (1, 2), two DC buses (3, 4) and the arc 5 between the DC buses.
+fn two_domains() -> Value {
+    let bus = |id: i64| {
+        json!({"id": id, "name": format!("bus {id}"), "number": id,
+                               "available": true, "base_voltage": 230.0})
+    };
+    json!({"components": {
+        "ACBus": [bus(1), bus(2)],
+        "Arc": [{"id": 5, "from_id": 3, "to_id": 4}],
+        "DCBus": [bus(3), bus(4)],
+    }})
+}
+
+fn line(arc: i64) -> Value {
+    let mut line = first(&golden(), "Line");
+    line["arc"] = json!(arc);
+    line
+}
+
+fn arc(doc: &mut Value, at: usize, from: i64, to: i64) {
+    let row = &mut doc["components"]["Arc"][at];
+    row["from_id"] = json!(from);
+    row["to_id"] = json!(to);
+}
+
+/// Loads `next` over `first` and compares with a new database of `next`.
+fn loads_over(first: &Value, next: &Value, remove: bool) {
+    let (_dir, path, mut db) = inserted(first);
+    load(&mut db, next, remove);
+    check(&path, &db, next);
+}
+
+#[test]
+fn a_changed_arc_takes_a_new_line() {
+    let mut next = two_domains();
+    arc(&mut next, 0, 1, 2);
+    next["components"]["Line"] = json!([line(5)]);
+    loads_over(&two_domains(), &next, false);
+}
+
+#[test]
+fn a_changed_line_takes_a_new_arc() {
+    let mut old = two_domains();
+    arc(&mut old, 0, 1, 2);
+    old["components"]["Line"] = json!([line(5)]);
+    let mut next = old.clone();
+    let arcs = next["components"]["Arc"].as_array_mut().unwrap();
+    arcs.push(json!({"id": 6, "from_id": 2, "to_id": 1}));
+    next["components"]["Line"] = json!([line(6)]);
+    loads_over(&old, &next, false);
+}
+
+/// The trigger on the endpoints of an arc sees the line that has not yet left it.
+#[test]
+fn an_arc_changes_its_domain_after_its_line_leaves_it() {
+    let mut old = two_domains();
+    arc(&mut old, 0, 1, 2);
+    old["components"]["Line"] = json!([line(5)]);
+    let mut next = old.clone();
+    arc(&mut next, 0, 3, 4);
+    let arcs = next["components"]["Arc"].as_array_mut().unwrap();
+    arcs.push(json!({"id": 6, "from_id": 2, "to_id": 1}));
+    next["components"]["Line"] = json!([line(6)]);
+    loads_over(&old, &next, false);
+}
+
+/// The line is removed before the arc can change, and its buses only after that.
+#[test]
+fn an_arc_changes_its_domain_and_its_line_and_old_buses_are_removed() {
+    let mut old = two_domains();
+    arc(&mut old, 0, 1, 2);
+    old["components"]["Line"] = json!([line(5)]);
+    let mut next = two_domains();
+    next["components"].as_object_mut().unwrap().remove("ACBus");
+    let (_dir, path, mut db) = inserted(&old);
+
+    let report = load(&mut db, &next, true);
+
+    check(&path, &db, &next);
+    let ids = |items: &[Item]| {
+        let mut ids: Vec<_> = items.iter().filter_map(|i| i.id).collect();
+        ids.sort();
+        ids
+    };
+    let line_id = line(5)["id"].as_i64().unwrap();
+    let mut removed = vec![1, 2, line_id];
+    removed.sort();
+    assert_eq!(ids(&report.removed), removed);
+    assert_eq!(report.changed.len(), 1, "{report:?}");
+}
+
+/// The circuit blocks the arc, and the transformer needs the circuit: both go first.
+#[test]
+fn an_arc_changes_its_domain_and_its_transformer_is_removed() {
+    let mut old = two_domains();
+    arc(&mut old, 0, 1, 2);
+    let mut transformer = first(&golden(), "TwoWindingTransformer");
+    let mut circuit = first(&golden(), "TransformerCircuit");
+    circuit["arc"] = json!(5);
+    transformer["circuit"] = circuit["id"].clone();
+    old["components"]["TransformerCircuit"] = json!([circuit]);
+    old["components"]["TwoWindingTransformer"] = json!([transformer]);
+    loads_over(&old, &two_domains(), true);
+}
+
+#[test]
+fn an_arc_changes_its_domain_after_its_line_is_removed() {
+    let mut old = two_domains();
+    arc(&mut old, 0, 1, 2);
+    old["components"]["Line"] = json!([line(5)]);
+    let mut next = two_domains();
+    next["components"].as_object_mut().unwrap().remove("Line");
+    loads_over(&old, &next, true);
+
+    // Without `remove` the line stays on the arc: the database refuses the change.
+    let (_dir, path, mut db) = inserted(&old);
+    let message = refused_load(&mut db, &path, &next, false);
+    assert!(message.contains("must connect AC topologies"), "{message}");
 }

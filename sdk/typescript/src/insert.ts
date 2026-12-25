@@ -248,7 +248,7 @@ function planFor(
   strict: boolean,
 ): ComponentPlan | undefined {
   const components = loadManifest().components;
-  if (typeName in components) return components[typeName];
+  if (Object.hasOwn(components, typeName)) return components[typeName];
   unsupported(report, strict, typeName, n, "not a GridDB component type");
   return undefined;
 }
@@ -344,6 +344,19 @@ function insertAssociations(db: Connection, plan: TimeSeriesPlan, rows: JsonObje
 function requirePositiveId(row: JsonObject): void {
   const id = row.association_id;
   if (isInt(id) && id <= 0) throw new InsertError(`time series association id=${id}: ids start at 1`);
+}
+
+/**
+ * What the stored ids of the series exceed those of the document by: past every stored id,
+ * and then on until no series gets an id that a stored reference names and no series has.
+ */
+function seriesOffset(db: Connection, plan: TimeSeriesPlan, series: JsonObject[]): number {
+  let offset = Number(db.prepare(plan.id_offset_sql).pluck().get());
+  const ids = series.map((r) => r.association_id).filter(isInt);
+  if (ids.length === 0) return offset;
+  const named = new Set(db.prepare(plan.named_ids_sql).pluck().all().map(Number));
+  while (ids.some((id) => named.has(id + offset))) offset += 1;
+  return offset;
 }
 
 // Ids are the document's own: a reference to a derived series resolves to its stored source.
@@ -454,7 +467,7 @@ function insertDocumentRows(db: Connection, doc: JsonObject, opts: InsertOptions
   // Read inside the savepoint, so no other writer can store ids past it first. Series ids
   // move past every id stored, and references to a derived series name its source, which
   // GridDB stores instead.
-  const offset = Number(db.prepare(m.time_series.id_offset_sql).pluck().get());
+  const offset = seriesOffset(db, m.time_series, rawSeries);
   const remap = seriesRemap(sources, offset);
   for (const entry of plans) entry[1] = entry[1].map((o) => remapReferences(o, remap));
   const attrs = remapReferences(rawAttrs, remap);

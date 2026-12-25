@@ -27,6 +27,7 @@ its document. `PRAGMA user_version` stays 601.
   document gives the same database as the Python SDK does. Its `strict` accepts time series,
   because it never stores their values.
 - Open and insert refuse a database with another `application_id`.
+- A new time series never gets an id that a stored reference names and no series has.
 - The first document that a database stores writes `system_settings`. A later document reports its
   document fields under `unsupported.document_fields`.
 - A field with no column (`dynamic_injector`) is now in `skipped_fields`.

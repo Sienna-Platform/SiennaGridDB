@@ -309,6 +309,20 @@ def _section_size(value):
     return 1 if value else 0
 
 
+def _series_offset(conn, ts, series):
+    """What the stored ids of the series exceed those of the document by: past every stored
+    id, and then on until no series gets an id that a stored reference names and no series
+    has."""
+    offset = conn.execute(ts["id_offset_sql"]).fetchone()[0]
+    new = [int(r["association_id"]) for r in series if is_int(r.get("association_id"))]
+    if not new:
+        return offset
+    named = {row[0] for row in conn.execute(ts["named_ids_sql"])}
+    while any(i + offset in named for i in new):
+        offset += 1
+    return offset
+
+
 def _require_new_ids(conn, plans, attrs):
     """The insert's entity ids must miss the ones stored, so a portfolio numbers its own
     above its base system's; the UNIQUE failure alone would not say why."""
@@ -378,7 +392,7 @@ def _insert_document(conn, doc, strict, time_series):
     # Read inside the savepoint, so no other writer can store ids past it first. Series
     # ids move past every id stored, and references to a derived series name its
     # source, which GridDB stores instead.
-    offset = conn.execute(ts["id_offset_sql"]).fetchone()[0]
+    offset = _series_offset(conn, ts, series)
     remap = series_remap(sources, offset)
     plans = [(plan, [remap_references(o, remap) for o in objs]) for plan, objs in plans]
     attrs = remap_references(attrs, remap)

@@ -16,6 +16,18 @@ pub fn fixture(name: &str) -> PathBuf {
     repo().join("test/fixtures/insert").join(name)
 }
 
+/// A fixture of power-openapi-models. CI checks it out inside the repository; else it is
+/// beside the repository.
+pub fn sdk_fixture(name: &str) -> PathBuf {
+    let nested = repo().join("power-openapi-models");
+    let root = if nested.is_dir() {
+        nested
+    } else {
+        repo().join("../power-openapi-models")
+    };
+    root.join("fixtures").join(name)
+}
+
 pub fn read_json(path: &Path) -> Value {
     let text = std::fs::read_to_string(path).unwrap_or_else(|e| {
         panic!(

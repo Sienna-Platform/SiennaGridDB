@@ -15,8 +15,8 @@ use crate::delete::{
 use crate::encode::{canonical_json, features_hash, int_of};
 use crate::error::Db;
 use crate::insert::{
-    self, Insert, describe, execute, invalid, parameters, remap_references, series_references,
-    upsert,
+    self, Insert, describe, execute, invalid, parameters, remap_references, series_offset,
+    series_references, upsert,
 };
 use crate::manifest::{Association, Component, Manifest, PLANTS, Reference as Column, manifest};
 use crate::normal::normal;
@@ -436,23 +436,13 @@ fn match_series(
         .collect();
 
     // No new series may get an id that a dangling reference names.
-    let mut named: BTreeSet<i64> = dangling.iter().map(|d| d.2).collect();
-    let sql = "SELECT association_id FROM dangling_time_series_references";
-    named.extend(rows(conn, sql, [], |row| row.get::<_, i64>(0).db())?);
-    let mut offset: i64 = conn
-        .query_row(&manifest.time_series.id_offset_sql, [], |row| row.get(0))
-        .db()?;
+    let named = dangling.iter().map(|d| d.2).collect();
     let new: Vec<i64> = matched
         .iter()
         .filter(|m| m.2.is_none())
         .map(|m| m.0)
         .collect();
-    while new.iter().any(|from| {
-        from.checked_add(offset)
-            .is_some_and(|to| named.contains(&to))
-    }) {
-        offset += 1;
-    }
+    let offset = series_offset(conn, manifest, &new, named)?;
     let moved = |id: i64| {
         id.checked_add(offset)
             .ok_or_else(|| invalid(format!("time series association id={id}: too large")))
@@ -650,6 +640,41 @@ fn rewrite(
     writer.row(kind, plan, object, &conflict)
 }
 
+/// The id, type and object, and whether the database holds the object already.
+type ObjectWrite<'a> = (i64, &'a str, &'a Value, bool);
+
+fn write_object(writer: &mut Insert, (id, kind, object, changed): ObjectWrite) -> Result<()> {
+    match writer.manifest.components.get(kind) {
+        Some(plan) if changed => rewrite(writer, kind, plan, id, object),
+        Some(plan) => writer.row(kind, plan, object, ""),
+        None => writer.supplemental_row(kind, id, object, changed),
+    }
+}
+
+/// Writes the objects in their order. A trigger that reads other rows can refuse one until
+/// those rows are written, so a refused object stays in `pending` for the next pass. Gives
+/// the first refusal of a pass that writes nothing.
+fn write_objects(writer: &mut Insert, pending: &mut Vec<ObjectWrite>) -> Result<Option<Error>> {
+    loop {
+        let before = pending.len();
+        let mut refused = None;
+        let mut waiting = Vec::new();
+        for &entry in pending.iter() {
+            writer.conn.execute_batch("SAVEPOINT object").db()?;
+            if let Err(error) = write_object(writer, entry) {
+                writer.conn.execute_batch("ROLLBACK TO object").db()?;
+                waiting.push(entry);
+                refused.get_or_insert(error);
+            }
+            writer.conn.execute_batch("RELEASE object").db()?;
+        }
+        *pending = waiting;
+        if pending.is_empty() || pending.len() == before {
+            return Ok(refused);
+        }
+    }
+}
+
 fn load(
     conn: &Connection,
     manifest: &Manifest,
@@ -757,23 +782,18 @@ fn load(
             writer.supplemental_entity(kind, id, &describe(kind, object))?;
         }
     }
-    let rank = |kind: &str| manifest.components.get(kind).map(|plan| plan.rank);
-    let mut order = added.clone();
-    order.sort_by_key(|a| rank(a.1));
-    for (id, kind, object) in order {
-        match manifest.components.get(kind) {
-            Some(plan) => writer.row(kind, plan, object, "")?,
-            None => writer.supplemental_row(kind, id, object, false)?,
-        }
-    }
-    let mut order = changed.clone();
-    order.sort_by_key(|c| rank(c.1));
-    for (id, kind, _, object) in order {
-        match manifest.components.get(kind) {
-            Some(plan) => rewrite(&mut writer, kind, plan, id, object)?,
-            None => writer.supplemental_row(kind, id, object, true)?,
-        }
-    }
+    // Added and changed objects together: each kind can refer to the other.
+    let mut pending: Vec<ObjectWrite> = added
+        .iter()
+        .map(|&(id, kind, object)| (id, kind, object, false))
+        .chain(
+            changed
+                .iter()
+                .map(|&(id, kind, _, new)| (id, kind, new, true)),
+        )
+        .collect();
+    pending.sort_by_key(|w| manifest.components.get(w.1).map(|plan| plan.rank));
+    let mut refused = write_objects(&mut writer, &mut pending)?;
 
     report.added = added
         .iter()
@@ -791,18 +811,56 @@ fn load(
         .map(|&(id, kind, object)| object_item(id, kind, object));
     if remove {
         // What the objects take with them, by the rules of the delete.
-        let ids: Vec<i64> = absent.iter().map(|a| a.0).collect();
         let mut keep: BTreeSet<i64> = next.objects.keys().copied().collect();
         keep.extend(temporary);
-        let deleted = apply(conn, manifest, &ids, false, &keep)?;
+        // An object can wait for a removed one, such as an arc for the line that it had.
+        // The removed objects that refer to a waiting one go first, with the removed objects
+        // that need them. The old state of the waiting one can still need the others.
+        let mut blocking: BTreeSet<i64> = pending.iter().map(|w| w.0).collect();
+        let mut first = Vec::new();
+        loop {
+            let known = first.len();
+            for &(id, kind, object) in &absent {
+                let refs = references_of(manifest, kind, object);
+                if refs.iter().any(|(_, to)| blocking.contains(to)) && blocking.insert(id) {
+                    first.push(id);
+                }
+            }
+            if first.len() == known {
+                break;
+            }
+        }
+        let mut deleted = ChangeReport::default();
+        if !first.is_empty() {
+            deleted = apply(conn, manifest, &first, false, &keep)?;
+            refused = write_objects(&mut writer, &mut pending)?;
+        }
+        let sql = "SELECT value FROM json_each(?1) WHERE value IN (SELECT id FROM entities)";
+        let ids = absent.iter().map(|a| a.0).collect();
+        let ids = rows(conn, sql, [id_list(Some(&ids))], |row| {
+            row.get::<_, i64>(0).db()
+        })?;
+        let rest = apply(conn, manifest, &ids, false, &keep)?;
+        deleted.removed.extend(rest.removed);
+        deleted.changed.extend(rest.changed);
+        if refused.is_some() {
+            refused = write_objects(&mut writer, &mut pending)?;
+        }
         require_kept(conn, &next.objects)?;
         report.removed = gone.collect();
         report
             .removed
             .extend(deleted.removed.into_iter().filter(|i| i.id.is_none()));
-        report.changed.extend(deleted.changed);
+        // The first pass can change an object that the second pass removes.
+        let stays = |c: &Changed| c.item.id.is_none_or(|id| !absent.iter().any(|a| a.0 == id));
+        report
+            .changed
+            .extend(deleted.changed.into_iter().filter(stays));
     } else {
         report.absent = gone.collect();
+    }
+    if let Some(error) = refused {
+        return Err(error);
     }
 
     for rows in &memberships {

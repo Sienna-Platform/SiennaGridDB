@@ -143,9 +143,7 @@ fn a_refused_document_changes_nothing() {
     refused(buses(bus), false, "commit checks");
 
     let mut doc = golden();
-    let raw = read_json(
-        &repo().join("../power-openapi-models/fixtures/case14_operations.NATURAL_UNITS.json"),
-    );
+    let raw = read_json(&sdk_fixture("case14_operations.NATURAL_UNITS.json"));
     doc["components"]["ThermalStandard"][0] = first(&raw, "ThermalStandard");
     refused(doc, false, "NATURAL_UNITS");
 
@@ -485,4 +483,46 @@ fn a_key_that_spells_a_column_path_is_reported() {
     doc["components"]["FixedAdmittance"][0]["Y.real"] = json!(1);
     let report = db.insert_document(&doc, false).unwrap();
     assert_eq!(report.skipped_fields["FixedAdmittance"]["Y.real"], 1);
+}
+
+#[test]
+fn a_new_series_never_gets_an_id_that_a_stored_reference_names() {
+    let vectors = read_json(&repo().join("test/series_id_vectors.json"));
+    let (_dir, path, mut db) = new_db();
+    db.insert_document(&vectors["first"], false).unwrap();
+    db.insert_document(&vectors["second"], false).unwrap();
+
+    let ids: String = one(
+        &path,
+        "SELECT json_group_array(id ORDER BY id) FROM time_series_associations",
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&ids).unwrap(),
+        vectors["series_ids"]
+    );
+    for (id, series) in vectors["references"].as_object().unwrap() {
+        let sql = format!(
+            "SELECT json_extract(value, '$.geo_json.association_id') \
+             FROM supplemental_attributes WHERE id = {id}"
+        );
+        assert_eq!(
+            one::<i64>(&path, &sql),
+            series.as_i64().unwrap(),
+            "attribute {id}"
+        );
+    }
+}
+
+#[test]
+fn a_reference_that_cannot_move_is_an_error() {
+    let vectors = read_json(&repo().join("test/series_id_vectors.json"));
+    let (_dir, path, mut db) = new_db();
+    db.insert_document(&vectors["second"], false).unwrap();
+    let mut next = vectors["first"].clone();
+    next["supplemental_attributes"][0]["geo_json"]["association_id"] = json!(i64::MAX);
+
+    let message = db.insert_document(&next, false).unwrap_err().to_string();
+
+    assert!(message.contains("too large"), "{message}");
+    assert_eq!(count(&path, "supplemental_attributes"), 1);
 }

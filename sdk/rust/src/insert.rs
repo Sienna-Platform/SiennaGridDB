@@ -1,7 +1,8 @@
 //! The insert of a SystemDocument: the port of the Python SDK's `insert.py`.
 
 use std::borrow::Cow;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::cell::Cell;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 use rusqlite::types::Value as Sql;
 use rusqlite::{Connection, params, params_from_iter};
@@ -10,6 +11,7 @@ use serde_json::{Map, Value};
 use crate::encode::{canonical_json, encode, int_of, unsigned_zero};
 use crate::error::Db;
 use crate::manifest::{Binding, Component, Manifest, PLANTS, TimeSeries};
+use crate::read::rows;
 use crate::{Error, InsertReport, Result};
 
 /// A series that is a view of the values of a SingleTimeSeries.
@@ -214,6 +216,34 @@ fn require_owner_label(row: &Value, owners: &Owners) -> Result<()> {
         "time series association id={}: owner_id {owner} is {kind} ({category}), not {} ({})",
         row["association_id"], row["owner_type"], row["owner_category"],
     )))
+}
+
+/// What the stored ids of new series exceed those of the document by: past each stored id,
+/// and then on until no new series gets an id that a reference names and no series has.
+/// `named` holds such ids of the document itself.
+pub(crate) fn series_offset(
+    conn: &Connection,
+    manifest: &Manifest,
+    new: &[i64],
+    mut named: BTreeSet<i64>,
+) -> Result<i64> {
+    let plan = &manifest.time_series;
+    let mut offset: i64 = conn
+        .query_row(&plan.id_offset_sql, [], |row| row.get(0))
+        .db()?;
+    if new.is_empty() {
+        return Ok(offset);
+    }
+    named.extend(rows(conn, &plan.named_ids_sql, [], |row| {
+        row.get::<_, i64>(0).db()
+    })?);
+    while new
+        .iter()
+        .any(|id| id.checked_add(offset).is_some_and(|to| named.contains(&to)))
+    {
+        offset += 1;
+    }
+    Ok(offset)
 }
 
 pub(crate) fn seed_vocabulary(conn: &Connection, manifest: &Manifest) -> Result<()> {
@@ -706,11 +736,20 @@ pub(crate) fn document(
 
     // Series ids move past each id that is stored, and a reference to a derived series
     // names its source, which GridDB stores instead.
-    let offset: i64 = conn
-        .query_row(&ts.id_offset_sql, [], |row| row.get(0))
-        .db()?;
+    let new: Vec<i64> = series
+        .iter()
+        .filter_map(|r| r.get("association_id").and_then(int_of))
+        .collect();
+    let offset = series_offset(conn, manifest, &new, BTreeSet::new())?;
     let moves = offset != 0 || !derived_of.is_empty();
-    let remap = |id: i64| derived_of.get(&id).unwrap_or(&id).saturating_add(offset);
+    let too_large = Cell::new(None);
+    let remap = |id: i64| {
+        let source = *derived_of.get(&id).unwrap_or(&id);
+        source.checked_add(offset).unwrap_or_else(|| {
+            too_large.set(Some(id));
+            id
+        })
+    };
     let plans: Vec<_> = plans
         .into_iter()
         .map(|(name, plan, entries)| {
@@ -723,6 +762,11 @@ pub(crate) fn document(
         .iter()
         .map(|o| remapped(o, moves, &remap))
         .collect();
+    if let Some(id) = too_large.get() {
+        return Err(invalid(format!(
+            "time series reference {id}: the id is too large"
+        )));
+    }
     let series = series
         .into_iter()
         .map(|row| {

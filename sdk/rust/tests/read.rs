@@ -480,3 +480,72 @@ fn cats_comes_back_in_normal_form() {
     }
     assert_eq!(comparable(&read).len(), comparable(&doc).len());
 }
+
+/// The database with a plant and a supplemental attribute, and one attribute row of each.
+fn with_attribute_rows(
+    rows: &[(i64, &str, &str, &str)],
+) -> (tempfile::TempDir, std::path::PathBuf, GridDb) {
+    let row = |id: i64, kind: &str| {
+        json!({"attribute_type": kind, "attribute_id": id, "component_id": 1,
+               "component_type": "ACBus"})
+    };
+    let mut bus = lone_bus();
+    bus["id"] = json!(1);
+    let doc = json!({
+        "components": {"ACBus": [bus]},
+        "supplemental_attributes": [{"id": 2, "name": "plant"}, {"id": 3}],
+        "supplemental_attribute_associations":
+            [row(2, "HydroPowerPlant"), row(3, "RetirementPotential")],
+    });
+    let (dir, path, db) = inserted(&doc);
+    let conn = Connection::open(&path).unwrap();
+    for (id, kind, name, value) in rows {
+        conn.execute(
+            "INSERT OR IGNORE INTO attribute_identifiers (TYPE, name) VALUES (?, ?)",
+            [kind, name],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO attributes (entity_id, TYPE, name, value) VALUES (?, ?, ?, ?)",
+            rusqlite::params![id, kind, name, value],
+        )
+        .unwrap();
+    }
+    (dir, path, db)
+}
+
+#[test]
+fn an_attribute_row_with_null_is_absent() {
+    let (_dir, _path, db) = with_attribute_rows(&[
+        (1, "ACBus", "note", "null"),
+        (2, "HydroPowerPlant", "note", "null"),
+    ]);
+    let doc = db.read_document().unwrap();
+    let bus = doc["components"]["ACBus"][0].as_object().unwrap();
+    assert!(!bus.contains_key("note"), "{bus:?}");
+    let plant = doc["supplemental_attributes"][0].as_object().unwrap();
+    assert!(!plant.contains_key("note"), "{plant:?}");
+}
+
+#[test]
+fn attribute_rows_of_plants_and_attributes_keep_their_integers() {
+    let (_dir, _path, mut db) = with_attribute_rows(&[
+        (2, "HydroPowerPlant", "unit_group_map", r#"{"a":[1]}"#),
+        (3, "RetirementPotential", "build_year", "[2030]"),
+    ]);
+    let doc = db.read_document().unwrap();
+    let found = |at: usize, field: &str| doc["supplemental_attributes"][at][field].to_string();
+    assert_eq!(found(0, "unit_group_map"), r#"{"a":[1]}"#);
+    assert_eq!(found(1, "build_year"), "[2030]");
+
+    let fields = json!({"unit_group_map": {"a": [2]}});
+    let report = db
+        .update(
+            2,
+            fields.as_object().unwrap(),
+            sienna_griddb_tools::Run::Write,
+        )
+        .unwrap();
+    let old = report.changed[0].fields[0].old.as_ref().unwrap();
+    assert_eq!(old.to_string(), r#"{"a":[1]}"#);
+}

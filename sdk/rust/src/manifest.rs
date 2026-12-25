@@ -235,6 +235,7 @@ pub(crate) struct TimeSeries {
     pub unsupported_types: BTreeMap<String, String>,
     pub feature_sql: String,
     pub id_offset_sql: String,
+    pub named_ids_sql: String,
     pub store_sql: String,
     pub store_rows_sql: String,
 }

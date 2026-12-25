@@ -586,6 +586,28 @@ const DROPPED = JSON.parsefile(
     end
 end
 
+const SERIES_IDS = JSON.parsefile(
+    joinpath(@__DIR__, "..", "..", "..", "test", "series_id_vectors.json");
+    dicttype=Dict{String, Any},
+)
+
+@testset "a new series never gets an id that a stored reference names" begin
+    mktempdir() do dir
+        fresh(dir) do db
+            insert_document!(db, SERIES_IDS["first"])
+            insert_document!(db, SERIES_IDS["second"])
+            sql = "SELECT id FROM time_series_associations ORDER BY id"
+            @test [r[1] for r in DBInterface.execute(db, sql)] == SERIES_IDS["series_ids"]
+            for (attribute, series) in SERIES_IDS["references"]
+                sql =
+                    "SELECT json_extract(value, '\$.geo_json.association_id') " *
+                    "FROM supplemental_attributes WHERE id = $attribute"
+                @test only([r[1] for r in DBInterface.execute(db, sql)]) == series
+            end
+        end
+    end
+end
+
 @testset "strict refuses a dropped value" begin
     mktempdir() do dir
         fresh(dir) do db

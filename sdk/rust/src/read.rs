@@ -198,7 +198,7 @@ fn attributes(
         let (id, name): (i64, String) = (row.get(0).db()?, row.get(1).db()?);
         let value = decode(Encoding::Json, row.get_ref(2).db()?)
             .map_err(|e| Error::Invalid(format!("attribute of id={id}: {name}: {e}")))?;
-        if let Some(value) = value {
+        if let Some(value) = value.filter(|v| !v.is_null()) {
             out.entry(id).or_default().push((name, value));
         }
         Ok(())
@@ -215,6 +215,12 @@ fn add_attributes(object: &mut Value, found: Vec<(String, Value)>, integers: &[S
             map.entry(name).or_insert(value);
         }
     }
+}
+
+/// The paths of the integers of a supplemental attribute or plant type.
+fn value_integers<'a>(manifest: &'a Manifest, kind: &str) -> &'a [String] {
+    let integers = manifest.supplemental_attributes.integers.get(kind);
+    integers.map_or(&[], Vec::as_slice)
 }
 
 /// {features_hash: features}
@@ -261,7 +267,7 @@ pub(crate) fn one_object(
         let sql = format!("SELECT {name}, value FROM {table} WHERE id = ?1");
         let found = rows(conn, &sql, [id], |row| {
             let mut found = value_object(manifest, row, 0, id, kind)?;
-            add_attributes(&mut found, extra.clone(), &[]);
+            add_attributes(&mut found, extra.clone(), value_integers(manifest, kind));
             Ok(found)
         })?;
         found.into_iter().next()
@@ -428,7 +434,7 @@ pub(crate) fn read(
             let (id, kind): (i64, String) = (row.get(0).db()?, row.get(1).db()?);
             let mut found = value_object(manifest, row, 2, id, &kind)?;
             if let Some(extra) = attribute_rows.remove(&id) {
-                add_attributes(&mut found, extra, &[]);
+                add_attributes(&mut found, extra, value_integers(manifest, &kind));
             }
             held.insert(id);
             collect_paths(&found, json_paths(manifest, &kind), &mut referred);

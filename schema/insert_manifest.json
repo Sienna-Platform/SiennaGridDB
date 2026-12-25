@@ -8444,6 +8444,7 @@
       "array_shape.*",
       "element_shape.*"
     ],
+    "named_ids_sql": "SELECT CAST(association_id AS INTEGER) FROM dangling_time_series_references",
     "read_columns": {
       "unit_system": "upper(unit_system)"
     },
