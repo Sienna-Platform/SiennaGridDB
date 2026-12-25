@@ -16,9 +16,11 @@ from insert_manifest import (
     component_entry,
     compute_ranks,
     default_literal,
+    integer_paths,
     load_inputs,
     render,
 )
+from generate_sql_schema import resolve_ref, supplemental_schemas
 
 
 @pytest.fixture(scope="module")
@@ -180,6 +182,7 @@ def test_vocabulary(manifest):
 def test_unsupported_sections(manifest):
     assert set(manifest["unsupported_sections"]) == {
         "aggregation",
+        "data_source",
         "ext",
         "investment_schedule",
         "requirements_associations",
@@ -231,3 +234,353 @@ def test_checked_in_manifest_is_current():
     )
     assert result.returncode == 0, result.stderr
 
+
+
+# ---------------------------------------------------------------- read and delete keys
+
+
+def test_application_id(manifest, db):
+    assert manifest["schema_application_id"] == db.execute("PRAGMA application_id").fetchone()[0]
+    assert manifest["schema_application_id"] == 1397161985
+
+
+def test_columns_match_bindings(manifest, db):
+    assert len(manifest["components"]) == 53
+    for name, entry in manifest["components"].items():
+        assert len(entry["columns"]) == len(entry["bindings"]), name
+        real = {r[1] for r in db.execute(f"PRAGMA table_info('{entry['table']}')")}
+        assert set(entry["columns"]) | set(entry["constants"]) <= real, name
+        names = entry["row_sql"].split("(", 1)[1].split(")")[0].split(", ")
+        assert names == entry["columns"] + sorted(entry["constants"]), name
+    for section in [*manifest["associations"], manifest["time_series"]]:
+        names = section["row_sql"].split("(", 1)[1].split(")")[0].split(", ")
+        assert names == section["columns"], section["section"]
+        assert len(section["columns"]) == len(section["bindings"])
+
+
+def test_defaults(manifest):
+    components = manifest["components"]
+    assert components["Line"]["defaults"]["parameter_units"] == "COMPONENT_BASE"
+    assert components["Line"]["defaults"]["available"] is True
+    assert components["Line"]["defaults"]["g"] == {"from": 0, "to": 0}
+    assert components["ThermalStandard"]["defaults"]["time_at_status"] == 600000.0
+    assert manifest["time_series"]["defaults"]["element_shape"] == []
+    for name, entry in components.items():
+        coalesced = entry["row_sql"].count("COALESCE(")
+        assert len(entry["defaults"]) == coalesced, name
+
+
+def test_constants(manifest):
+    components = manifest["components"]
+    assert components["TwoTerminalLCCLine"]["constants"] == {"converter_type": "LCC"}
+    assert components["Line"]["constants"] == {}
+
+
+def test_required(manifest):
+    """A required field whose column takes NULL: only this list says it is required."""
+    components = manifest["components"]
+    assert "start_node" in components["NodalACTransportTechnology"]["required"]
+    assert "remote_regulated_bus" not in components["ThermalStandard"]["required"]
+    assert "eligible_generators" in manifest["supplemental_attributes"]["required"][
+        "RetirementPotential"
+    ]
+
+
+def test_supplemental_fields(manifest):
+    """An update refuses a field that is not in this list."""
+    fields = manifest["supplemental_attributes"]["fields"]
+    assert {"id", "name", "unit_group_map"} <= set(fields["HydroPowerPlant"])
+    for kind, required in manifest["supplemental_attributes"]["required"].items():
+        assert set(required) <= set(fields[kind]), kind
+
+
+def test_integers(manifest):
+    components = manifest["components"]
+    thermal = components["ThermalStandard"]["integers"]
+    assert "operation_cost.variable_operation_cost.energy_input_cost.association_id" in thermal
+    assert "operation_cost.ancillary_service_offers.*" in thermal
+    assert "operation_cost.fixed" not in thermal
+    assert "bus" not in thermal  # an integer column, not a path inside JSON
+    assert "remote_regulated_bus_from" in components["TwoTerminalVSCLine"]["integers"]
+    plants = manifest["supplemental_attributes"]["integers"]
+    assert "unit_group_map.*.*" in plants["HydroPowerPlant"]
+    assert plants["GeographicInfo"] == []
+    assert manifest["time_series"]["integers"] == ["array_shape.*", "element_shape.*"]
+    for entry in components.values():
+        assert entry["integers"] == sorted(entry["integers"])
+
+
+def test_an_integer_and_a_number_on_one_path_is_an_error():
+    branches = {"oneOf": [{"type": "integer"}, {"type": "number"}]}
+    with pytest.raises(ManifestError, match="x: integer in one branch"):
+        integer_paths(str(SCHEMAS_PATH), {"x": branches}, "Core/common.json", "T")
+
+
+def test_read_columns(manifest, db):
+    """The read expression gives back each spelling the insert accepts."""
+    expression = manifest["time_series"]["read_columns"]["unit_system"]
+    for value in load_schemas_json("Core/common.json")["$defs"]["UnitSystem"]["enum"]:
+        sql = f"SELECT {expression} FROM (SELECT lower(?) AS unit_system)"
+        assert db.execute(sql, [value]).fetchone()[0] == value
+
+
+def test_references(manifest, db):
+    refs = {(r["table"], r["column"]): r for r in manifest["references"]}
+    assert refs["ac_buses", "area"] == {
+        "table": "ac_buses", "column": "area", "target": "planning_regions", "required": False,
+    }
+    assert refs["thermal_generators", "balancing_topology"]["required"] is True
+    assert refs["virtual_participants", "settlement_point_id"]["target"] == "entities"
+    # Each foreign key to an object, from each table that holds objects. A new one
+    # that goes to a table without objects must be added here.
+    tables = {r[1] for r in db.execute("SELECT * FROM entity_type_tables")}
+    not_objects = {"prime_mover_types", "fuels", "storage_technology_types", "entity_types"}
+    expected = set()
+    for table in tables:
+        for row in db.execute(f"PRAGMA foreign_key_list('{table}')"):
+            if row[3] != "id" and row[2] not in not_objects:
+                assert row[2] in tables | {"entities"}, (table, row[3])
+                expected.add((table, row[3]))
+    assert set(refs) == expected
+
+
+def test_on_clear(manifest):
+    on_clear = {n: e["on_clear"] for n, e in manifest["components"].items() if e["on_clear"]}
+    assert on_clear == {
+        "TransformerCircuit": {
+            "regulated_bus": {"regulated_bus_orientation": "UNDEFINED"},
+        },
+    }
+
+
+def test_each_schema_rule_on_a_reference_is_in_on_clear(manifest, component_files):
+    """A rule that names a reference must tell what to reset when the reference is cleared."""
+    columns = {(r["table"], r["column"]) for r in manifest["references"]}
+    found = 0
+    for name, rel_file in component_files.items():
+        entry = manifest["components"][name]
+        references = {
+            b["path"]
+            for b, c in zip(entry["bindings"], entry["columns"])
+            if (entry["table"], c) in columns
+        }
+        for _, node in _nodes(load_schemas_json(rel_file), rel_file):
+            condition = node.get("if", {})
+            tested = set(condition.get("properties", {})) | set(condition.get("required", []))
+            for field in tested & references:
+                assert condition["properties"][field] == {"type": "null"}, (name, field)
+                assert "else" not in node and set(node["then"]) == {"properties"}, (name, field)
+                for other, rule in node["then"]["properties"].items():
+                    assert set(rule) == {"const"}, (name, field, other)
+                    assert entry["on_clear"][field][other] == rule["const"], (name, field)
+                    found += 1
+    assert found == 1
+
+
+def test_each_table_with_a_reference_is_accounted_for(db):
+    """A table outside entity_type_tables that refers to an object is a row table. The
+    manifest has a section for it, or it holds nothing that a document has."""
+    objects = {r[1] for r in db.execute("SELECT * FROM entity_type_tables")}
+    found = set()
+    for (table,) in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'"):
+        targets = {r[2] for r in db.execute(f"PRAGMA foreign_key_list('{table}')")}
+        if table not in objects and targets & (objects | {"entities"}):
+            found.add(table)
+    config = load_inputs()["config"]
+    assert found == {s for s, _ in config["association_sections"]} | {
+        config["time_series"]["section"],
+        "attributes",  # the attribute channel of the components
+        "hydro_reservoir_connections",  # no document section, no SDK writes it
+    }
+
+
+def test_owned(manifest):
+    assert manifest["owned"] == [
+        {"table": "three_winding_transformers", "column": "primary_circuit"},
+        {"table": "three_winding_transformers", "column": "secondary_circuit"},
+        {"table": "three_winding_transformers", "column": "tertiary_circuit"},
+        {"table": "two_winding_transformers", "column": "circuit"},
+    ]
+
+
+def test_shared_and_document_fields(manifest):
+    assert manifest["shared"] == ["arcs", "plants", "supplemental_attributes"]
+    assert manifest["document_fields"] == [
+        "name", "description", "frequency", "time_series_storage_file",
+    ]
+
+
+def test_settings_statement_writes_one_row(manifest, db):
+    settings = manifest["settings"]
+    assert [b["path"] for b in settings["bindings"]] == manifest["document_fields"]
+    assert db.execute(settings["row_sql"], ["a", None, 60.0, None]).rowcount == 1
+    assert db.execute(settings["row_sql"], ["b", None, 50.0, None]).rowcount == 0
+    with pytest.raises(sqlite3.IntegrityError):
+        db.execute(settings["row_sql"], ["c", None, 0.0, None])
+
+
+def test_list_references(manifest):
+    rows = {(r["component"], r["field"]): r["target"] for r in manifest["list_references"]}
+    assert rows["HydroReservoir", "upstream_turbines"] == "hydro_generators"
+    assert rows["Area", "out_of_area_load_ids"] == "loads"
+    assert rows["TwoTerminalVSCLine", "remote_regulated_bus_to"] == "ac_buses"
+    assert len(rows) == 6
+
+
+# The completeness proof. Every place in SiennaSchemas that can hold a reference to
+# another object is either named by the manifest or listed below with its meaning.
+
+# Integers that are not the id of an object.
+NOT_IDS = {
+    "build_year.*", "planned_retirement_year.*", "new_construction_year",  # years
+    "financial_data.capital_recovery_period", "financial_data.technology_base_year",
+    "lifetime", "cycle_limits", "load_balance_time_horizon",
+    "inverter_bridges", "rectifier_bridges", "number_of_tap_positions",  # counts
+    "number_engaged.*", "number_of_steps.*", "start_types",
+    "number", "table_number",  # numbers of the source data; nothing refers to them
+    "operation_cost.curve_style", "operation_cost.curve_multistep",  # 0 or 1
+    "spread_bid.curve_style", "spread_bid.curve_multistep",
+    "direction_mapping.*",  # the direction; the key is a name_references entry
+}
+# Text lists and maps with free keys that name no object.
+NOT_NAMES = {
+    "extra", "fields", "geo_json",  # provenance, field names, GeoJSON
+    "capacity_limits", "capacity_limits_charge", "capacity_limits_discharge",
+    "capacity_limits_energy",  # keys are numbers
+    "cofire_level_limits", "cofire_start_limits",  # keys are fuels
+    "unit_group_map",  # keys are group numbers; the values are json_references
+}
+
+
+def _nodes(node, rel_file, path=(), seen=frozenset()):
+    """Each (path, node) of a schema, through every keyword that adds a property."""
+    yield ".".join(path), node
+    if "$ref" in node and (node["$ref"], rel_file) not in seen:
+        target, target_file = resolve_ref(str(SCHEMAS_PATH), node["$ref"], rel_file)
+        yield from _nodes(target, target_file, path, seen | {(node["$ref"], rel_file)})
+    for key in ("oneOf", "anyOf", "allOf"):
+        for branch in node.get(key, []):
+            yield from _nodes(branch, rel_file, path, seen)
+    for key in ("if", "then", "else"):
+        if key in node:
+            yield from _nodes(node[key], rel_file, path, seen)
+    for name, prop in node.get("properties", {}).items():
+        yield from _nodes(prop, rel_file, (*path, name), seen)
+    for key in ("items", "additionalProperties"):
+        if isinstance(node.get(key), dict):
+            yield from _nodes(node[key], rel_file, (*path, "*"), seen)
+
+
+def _object_schemas(component_files):
+    """{type: schema file} of every type that GridDB stores as an object."""
+    files = dict(component_files)
+    supplemental = supplemental_schemas(str(SCHEMAS_PATH), load_inputs()["config"])
+    files.update((name, rel_file) for name, (_, rel_file) in supplemental.items())
+    return files
+
+
+def test_the_walk_knows_every_schema_keyword():
+    """A keyword that adds properties and that _nodes does not follow would hide one."""
+    unknown = {"patternProperties", "prefixItems", "dependentSchemas", "$dynamicRef", "contains"}
+    for path in SCHEMAS_PATH.rglob("*.json"):
+        text = path.read_text(encoding="utf-8")
+        assert not [k for k in unknown if f'"{k}"' in text], path
+
+
+def test_every_object_id_in_the_schemas_is_known(manifest, component_files):
+    json_refs = {(r["component"], r["path"]) for r in manifest["json_references"]}
+    lists = {(r["component"], r["field"]) for r in manifest["list_references"]}
+    columns = {(r["table"], r["column"]) for r in manifest["references"]}
+    seen_refs, unknown = set(), []
+    for name, rel_file in _object_schemas(component_files).items():
+        entry = manifest["components"].get(name)
+        bound = {}
+        if entry:
+            bound = {
+                b["path"]: (entry["table"], c)
+                for b, c in zip(entry["bindings"], entry["columns"])
+            }
+        for path, node in _nodes(load_schemas_json(rel_file), rel_file):
+            types = node.get("type")
+            if "integer" not in (types if isinstance(types, list) else [types]):
+                continue
+            if (name, path) in json_refs:
+                seen_refs.add((name, path))
+            elif not (
+                path == "id"
+                or path.split(".")[-1].endswith("association_id")  # a time series
+                or bound.get(path) in columns
+                or (name, path.removesuffix(".*")) in lists
+                or (entry and path.split(".")[0] in entry["skip"])
+                or path in NOT_IDS
+            ):
+                unknown.append((name, path))
+    assert unknown == []
+    assert seen_refs == json_refs, "a json_references path that no schema has"
+
+
+def test_every_reference_column_holds_an_id(manifest, component_files):
+    """The other direction: a bound reference column is an integer in the schema."""
+    columns = {(r["table"], r["column"]) for r in manifest["references"]}
+    for name, entry in manifest["components"].items():
+        for binding, column in zip(entry["bindings"], entry["columns"]):
+            if (entry["table"], column) in columns:
+                assert binding["encode"] == "int", (name, column)
+
+
+def test_every_object_name_in_the_schemas_is_known(manifest, component_files):
+    """Text lists and maps with free keys can name objects; each one is classified."""
+    names = {(r["component"], r["path"]) for r in manifest["name_references"]}
+    seen, unknown = set(), []
+    for name, rel_file in _object_schemas(component_files).items():
+        for path, node in _nodes(load_schemas_json(rel_file), rel_file):
+            if "additionalProperties" in node and node["additionalProperties"] is not False:
+                key = path
+            elif node.get("type") == "array" and node.get("items", {}).get("type") == "string":
+                key = f"{path}.*"
+            else:
+                continue
+            if (name, key) in names:
+                seen.add((name, key))
+            elif path not in NOT_NAMES and not path.endswith("function_data"):
+                unknown.append((name, path))
+    assert unknown == []
+    assert seen == names
+
+
+def test_association_ids_are_known(manifest):
+    """Each id in an association row is a reference, the id of the row, or a count."""
+    for section in [*manifest["associations"], manifest["time_series"]]:
+        ids = {b["path"] for b in section["bindings"] if b["encode"] == "int"}
+        rest = ids - set(section["references"])
+        assert rest <= {
+            "group_index", "hrsg_index", "association_id", "length", "count", "scenario_count",
+        }, section["section"]
+
+
+def test_document_skeleton_holds_each_required_field_empty(manifest):
+    skeleton = manifest["document_skeleton"]
+    release = manifest["schema_user_version"]
+    assert skeleton["schema_version"] == f"{release // 10000}.{release // 100 % 100}.{release % 100}"
+    assert skeleton["components"] == {}
+    assert skeleton["service_associations"] == []
+    assert skeleton["time_series_storage_file"] is None
+    assert "name" not in skeleton
+    assert "trading_hub_associations" not in skeleton
+
+
+def test_document_keys_are_the_properties_of_both_document_schemas(manifest):
+    expected = set()
+    for file in ("Core/SystemDocument.json", "Investments/PortfolioDocument.json"):
+        expected |= set(load_schemas_json(file)["properties"])
+    assert manifest["document_keys"] == sorted(expected)
+
+
+def test_each_document_key_is_stored_or_reported(manifest):
+    # A new key of SiennaSchemas must get a place in the database or an unsupported reason.
+    stored = {"components", "supplemental_attributes", "time_series_associations"}
+    stored |= {a["section"] for a in manifest["associations"]}
+    stored |= set(manifest["document_fields"])
+    # Read by the SDKs themselves.
+    stored |= {"schema_version", "base_system_file"}
+    assert set(manifest["document_keys"]) - stored == set(manifest["unsupported_sections"])

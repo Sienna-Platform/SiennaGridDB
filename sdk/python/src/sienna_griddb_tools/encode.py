@@ -80,7 +80,8 @@ def _real(value):
         raise EncodeError(f"expected a number, got {value!r}")
     if not math.isfinite(value):
         raise EncodeError(f"expected a finite number, got {value!r}")
-    return float(value)
+    # Adding 0.0 turns -0.0 into 0.0: SQLite versions disagree on whether they keep the sign.
+    return float(value) + 0.0
 
 
 def _text(value):

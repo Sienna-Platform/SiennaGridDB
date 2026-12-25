@@ -20,6 +20,7 @@ from generate_sql_schema import (
     resolve_ref,
     schema_doc,
     sql_type_for,
+    supplemental_schemas,
     vocabulary,
 )
 
@@ -44,6 +45,11 @@ TIME_SERIES_ID_OFFSET_SQL = (
     "SELECT max(coalesce((SELECT seq FROM sqlite_sequence "
     "WHERE name = 'time_series_associations'), 0), "
     "coalesce((SELECT max(id) FROM time_series_associations), 0))"
+)
+
+# The series ids that a stored payload names and no series has; a new series must not get one.
+TIME_SERIES_NAMED_IDS_SQL = (
+    "SELECT CAST(association_id AS INTEGER) FROM dangling_time_series_references"
 )
 
 ENCODING_BY_KIND = {
@@ -104,6 +110,85 @@ def attribute_plan(name, comp, prop_name, prop, schemas_root, units_index, unit_
     return {"field": prop_name, "unit_field": unit_field, "arms": arms, "exempt": bool(owners)}
 
 
+def number_types(node, schemas_root, rel_file, path, found, seen=frozenset()):
+    """Fills found with {dotted path: the number types that the schema allows there},
+    for node and all below it. `*` stands for each item of a list or value of a map."""
+    declared = node.get("type")
+    declared = declared if isinstance(declared, list) else [declared]
+    numbers = {t for t in declared if t in ("integer", "number")}
+    if numbers:
+        found.setdefault(path, set()).update(numbers)
+
+    def walk(child, child_path, file=rel_file, visited=seen):
+        number_types(child, schemas_root, file, child_path, found, visited)
+
+    ref = node.get("$ref")
+    if ref is not None and (ref, rel_file) not in seen:
+        target, target_file = resolve_ref(schemas_root, ref, rel_file)
+        walk(target, path, target_file, seen | {(ref, rel_file)})
+    for key in ("oneOf", "anyOf", "allOf"):
+        for branch in node.get(key, []):
+            walk(branch, path)
+    for key in ("if", "then", "else"):
+        if key in node:
+            walk(node[key], path)
+    below = f"{path}." if path else ""
+    for name, prop in node.get("properties", {}).items():
+        walk(prop, below + name)
+    for key in ("items", "additionalProperties"):
+        if isinstance(node.get(key), dict):
+            walk(node[key], below + "*")
+
+
+def integer_paths(schemas_root, props, rel_file, name):
+    """The paths at or below the properties whose number is an integer."""
+    found = {}
+    for path, prop in props.items():
+        number_types(prop, schemas_root, rel_file, path, found)
+    for path, types in sorted(found.items()):
+        if len(types) > 1:
+            raise ManifestError(f"{name}.{path}: integer in one branch and number in another")
+    return sorted(path for path, types in found.items() if types == {"integer"})
+
+
+def on_clear(schema):
+    """{field: {other field: value}} that the schema requires when the field is null,
+    from its `if type null / then const` rules."""
+    resets = {}
+    for rule in schema.get("allOf", []):
+        for field, test in rule.get("if", {}).get("properties", {}).items():
+            if test == {"type": "null"}:
+                resets.setdefault(field, {}).update(
+                    (other, then["const"])
+                    for other, then in rule["then"]["properties"].items()
+                    if "const" in then
+                )
+    return resets
+
+
+def default_value(conn, literal, encoding):
+    """The JSON value of the SQL literal that COALESCE stores."""
+    value = conn.execute(f"SELECT {literal}").fetchone()[0]
+    if encoding == "json":
+        return json.loads(value)
+    return {"bool": bool, "real": float, "int": int, "text": str}[encoding](value)
+
+
+def object_references(conn, tables):
+    """Each foreign key from a table of objects to an object, but not the row's own id."""
+    references = []
+    for table in sorted(tables):
+        columns = table_columns(conn, table)
+        for row in conn.execute(f"PRAGMA foreign_key_list('{table}')"):
+            target, column = row[2], row[3]
+            if column != "id" and (target in tables or target == "entities"):
+                references.append({
+                    "table": table, "column": column, "target": target,
+                    "required": columns[column]["notnull"],
+                })
+    return sorted(references, key=lambda r: (r["table"], r["column"]))
+
+
 def fk_columns(conn, table):
     return {row[3] for row in conn.execute(f"PRAGMA foreign_key_list('{table}')")}
 
@@ -138,7 +223,8 @@ def component_entry(conn, schemas_root, inputs, table, comp, rank, units_index):
     name = comp["component"]
     constants = config["constants"].get(name, {})
     columns = table_columns(conn, table)
-    props = schema_doc(schemas_root, comp["file"]).get("properties", {})
+    schema = schema_doc(schemas_root, comp["file"])
+    props = schema.get("properties", {})
     if "id" not in props:
         raise ManifestError(f"{name} has no id property")
     decomposed = {p: t for p, t in cfg.get("decomposed", {}).items() if p in props}
@@ -189,13 +275,25 @@ def component_entry(conn, schemas_root, inputs, table, comp, rank, units_index):
     ordered = ["id"] + [c for c in columns if c in bound and c != "id"]
     placeholders = []
     bindings = []
+    defaults = {}
     for column in ordered:
         spec = bound[column]
         bindings.append({"path": spec["path"], "encode": spec["encode"]})
         if column != "id" and spec["default"] is not None:
             placeholders.append(f"COALESCE(?, {spec['default']})")
+            defaults[spec["path"]] = default_value(conn, spec["default"], spec["encode"])
         else:
             placeholders.append("?")
+    # The values that the database holds as JSON text or as attribute rows.
+    stored_as_json = {b["path"] for b in bindings if b["encode"] == "json"}
+    stored_as_json |= {a["field"] for a in attributes}
+    roots = {p.split(".")[0] for p in stored_as_json}
+    integers = [
+        found
+        for found in integer_paths(schemas_root, {p: props[p] for p in roots}, comp["file"], name)
+        if any(found == p or found.startswith(f"{p}.") for p in stored_as_json)
+    ]
+    bound_columns = list(ordered)
     for column, value in sorted(constants.items()):
         ordered.append(column)
         placeholders.append(sql_literal(value))
@@ -214,6 +312,12 @@ def component_entry(conn, schemas_root, inputs, table, comp, rank, units_index):
         "bindings": bindings,
         "attributes": sorted(attributes, key=lambda a: a["field"]),
         "skip": sorted(skipped),
+        "columns": bound_columns,
+        "constants": constants,
+        "defaults": defaults,
+        "integers": integers,
+        "required": sorted(schema.get("required", [])),
+        "on_clear": on_clear(schema),
     }
 
 
@@ -234,7 +338,10 @@ def association_entry(conn, schemas_root, section, rel_file):
     row_sql = f"INSERT INTO {section} ({', '.join(names)}) VALUES ({', '.join('?' for _ in names)})"
     fk = fk_columns(conn, section)
     references = [p for p in names if p in fk]
-    return {"section": section, "row_sql": row_sql, "bindings": bindings, "references": references}
+    return {
+        "section": section, "row_sql": row_sql, "bindings": bindings, "references": references,
+        "columns": names,
+    }
 
 
 def resolved_encoding(prop, schemas_root, rel_file):
@@ -272,6 +379,7 @@ def time_series_entry(conn, schemas_root, spec, schema_dir):
             props.setdefault(name, (prop, rel_file))
             defaults.setdefault(name, set()).add(json.dumps(prop.get("default")))
     by_column = {}
+    literals = {}
     for name, (prop, rel_file) in props.items():
         column = spec["columns"].get(name, name)
         if column not in columns:
@@ -282,16 +390,29 @@ def time_series_entry(conn, schemas_root, spec, schema_dir):
         default = default_literal(prop if len(defaults[name]) == 1 else {}, columns[column])
         if default is not None:
             value = f"COALESCE({value}, {default})"
+            literals[column] = default
         by_column[column] = ({"path": name, "encode": encoding}, value)
     names = [c for c in columns if c in by_column]
     values = [by_column[c][1] for c in names]
     bindings = [by_column[c][0] for c in names]
+    defaults = {}
+    integers = []
+    for column, binding in zip(names, bindings):
+        prop, rel_file = props[binding["path"]]
+        if binding["encode"] == "json":
+            integers += integer_paths(schemas_root, {binding["path"]: prop}, rel_file, section)
+        if column in literals:
+            defaults[binding["path"]] = default_value(conn, literals[column], binding["encode"])
     fk = fk_columns(conn, section)
     return {
         "section": section,
         "row_sql": f"INSERT INTO {section} ({', '.join(names)}) VALUES ({', '.join(values)})",
         "bindings": bindings,
         "references": [b["path"] for b, c in zip(bindings, names) if c in fk],
+        "columns": names,
+        "read_columns": spec["read_columns"],
+        "defaults": defaults,
+        "integers": sorted(integers),
         # DO NOTHING on the key only: OR IGNORE would also swallow the reserved-key CHECK.
         "feature_sql": (
             "INSERT INTO feature_sets (features_hash, key, value_kind, value_int, "
@@ -300,6 +421,7 @@ def time_series_entry(conn, schemas_root, spec, schema_dir):
         ),
         "unsupported_types": spec["unsupported_types"],
         "id_offset_sql": TIME_SERIES_ID_OFFSET_SQL,
+        "named_ids_sql": TIME_SERIES_NAMED_IDS_SQL,
         "store_sql": "INSERT INTO time_series_stores (id_offset, sidecar) VALUES (?, ?)",
         # Tagged by the ids this document's insert just wrote, given as a JSON array.
         "store_rows_sql": (
@@ -315,6 +437,41 @@ def time_series_entry(conn, schemas_root, spec, schema_dir):
         "export_views": TIME_SERIES_EXPORT_VIEWS,
         "views_sql": time_series_views(schema_dir),
     }
+
+
+def settings_entry(conn):
+    """INSERT of the one system_settings row; the first document that is stored keeps it."""
+    columns = table_columns(conn, "system_settings")
+    names = [c for c in columns if c != "id"]
+    row_sql = (
+        f"INSERT INTO system_settings (id, {', '.join(names)}) "
+        f"VALUES (1, {', '.join('?' for _ in names)}) "
+        # DO NOTHING on the key only: OR IGNORE would also swallow the frequency CHECK.
+        "ON CONFLICT (id) DO NOTHING"
+    )
+    encodings = {"TEXT": "text", "REAL": "real"}
+    bindings = [{"path": c, "encode": encodings[columns[c]["type"]]} for c in names]
+    return {"row_sql": row_sql, "bindings": bindings}
+
+
+def document_skeleton(schemas_path, user_version):
+    """{field: empty value} for each field that SystemDocument requires."""
+    schema = schema_doc(schemas_path, "Core/SystemDocument.json")
+    empty = {"object": {}, "array": []}
+    skeleton = {}
+    for name in schema["required"]:
+        kind = schema["properties"][name]["type"]
+        # A field that can be null has no other empty value.
+        skeleton[name] = empty.get(kind) if isinstance(kind, str) else None
+    release = (user_version // 10000, user_version // 100 % 100, user_version % 100)
+    skeleton["schema_version"] = ".".join(map(str, release))
+    return skeleton
+
+
+def document_keys(schemas_path):
+    """Each top-level key of an operations document or a portfolio document."""
+    files = ("Core/SystemDocument.json", "Investments/PortfolioDocument.json")
+    return sorted({k for f in files for k in schema_doc(schemas_path, f)["properties"]})
 
 
 def build_manifest(schemas_path, schema_dir=SCHEMA_DIR):
@@ -340,8 +497,42 @@ def build_manifest(schemas_path, schema_dir=SCHEMA_DIR):
     time_series = time_series_entry(conn, schemas_path, config["time_series"], schema_dir)
     for sql in (time_series["row_sql"], time_series["feature_sql"]):
         conn.execute("EXPLAIN " + sql, [None] * sql.count("?"))
+    supplemental = supplemental_schemas(schemas_path, config)
+    object_tables = set(tables) | {"plants", "supplemental_attributes"}
+    codegen = inputs["codegen"]
+    references = object_references(conn, object_tables)
+    list_references = [
+        {"component": name, "field": field, "target": target}
+        for name, entry in sorted(components.items())
+        for field, target in sorted(codegen[entry["table"]].get("attribute_references", {}).items())
+        if field in {a["field"] for a in entry["attributes"]}
+    ]
+    user_version = conn.execute("PRAGMA user_version").fetchone()[0]
     return {
-        "schema_user_version": conn.execute("PRAGMA user_version").fetchone()[0],
+        "document_skeleton": document_skeleton(schemas_path, user_version),
+        "document_keys": document_keys(schemas_path),
+        "schema_application_id": conn.execute("PRAGMA application_id").fetchone()[0],
+        "document_fields": [c for c in table_columns(conn, "system_settings") if c != "id"],
+        "settings": settings_entry(conn),
+        "references": references,
+        "list_references": list_references,
+        "json_references": sorted(
+            (
+                {"component": component, "path": path}
+                for path, names in config["json_references"].items()
+                for component in names
+            ),
+            key=lambda r: (r["component"], r["path"]),
+        ),
+        "name_references": config["name_references"],
+        # A delete trigger deletes the circuits with the transformer that names them.
+        "owned": [
+            {"table": r["table"], "column": r["column"]}
+            for r in references
+            if r["target"] == "transformer_circuits"
+        ],
+        "shared": ["arcs", "plants", "supplemental_attributes"],
+        "schema_user_version": user_version,
         "vocabulary": vocabulary(inputs["config"], components, schemas_path),
         "components": components,
         "attribute_sql": (
@@ -354,6 +545,22 @@ def build_manifest(schemas_path, schema_dir=SCHEMA_DIR):
             "attribute_sql": (
                 "INSERT INTO supplemental_attributes (id, TYPE, value) VALUES (?, ?, ?)"
             ),
+            "integers": {
+                name: integer_paths(
+                    schemas_path,
+                    {p: n for p, n in schema["properties"].items() if p != "id"},
+                    rel_file,
+                    name,
+                )
+                for name, (schema, rel_file) in supplemental.items()
+            },
+            "required": {
+                name: sorted(schema.get("required", []))
+                for name, (schema, _) in supplemental.items()
+            },
+            "fields": {
+                name: sorted(schema["properties"]) for name, (schema, _) in supplemental.items()
+            },
         },
         "associations": associations,
         "time_series": time_series,

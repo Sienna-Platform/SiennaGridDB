@@ -15,7 +15,7 @@ import {
   type Connection,
   type JsonObject,
 } from "../src/index.js";
-import { featuresHash } from "../src/encode.js";
+import { featuresHash, parseJson } from "../src/encode.js";
 import { remapReferences } from "../src/time_series.js";
 
 const FIXTURES = fileURLToPath(new URL("../../../test/fixtures/insert/", import.meta.url));
@@ -636,4 +636,85 @@ test.skipIf(!hasGolden)("insertFile hashes a feature written as 2030.0 as a Floa
     "0764c17f209f974613560105a34c01b0a6509eab34158863b0f4c9720a68d176",
   );
   expect(db.prepare("SELECT value_kind, value_float FROM feature_sets").raw().get()).toEqual(["float", 2030]);
+});
+
+test("another application_id is refused", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "g-")), "t.sqlite");
+  const db = createDatabase(path);
+  db.pragma("application_id = 7");
+  const message = /application_id 7.*1397161985.*again from its document/;
+  expect(() => insertDocument(db, {})).toThrow(message);
+  db.close();
+  expect(() => openDatabase(path)).toThrow(message);
+});
+
+const settings = (db: Connection) =>
+  db.prepare("SELECT name, description, frequency, time_series_storage_file FROM system_settings").raw().all();
+
+test("the first document writes the settings and a later one reports", () => {
+  const db = fresh();
+  expect(() => insertDocument(db, { frequency: 0 })).toThrow(/system_settings/);
+  expect(settings(db)).toEqual([]);
+  expect(insertDocument(db, { name: "base", frequency: 60, time_series_storage_file: "base.h5" }).unsupported).toEqual({});
+  const row = [["base", null, 60, "base.h5"]];
+  expect(settings(db)).toEqual(row);
+  const later = { name: "portfolio", description: "", frequency: 50 };
+  expect(() => insertDocument(db, later, { strict: true })).toThrow(/document_fields/);
+  expect(insertDocument(db, later).unsupported).toEqual({ document_fields: 2 });
+  expect(settings(db)).toEqual(row);
+});
+
+test.skipIf(!hasGolden)("a skipped field with a value is reported", () => {
+  const db = fresh();
+  const bus = loneBus(golden());
+  const generator = { ...firstOf(golden(), "ThermalStandard"), bus: bus.id, dynamic_injector: 5 };
+  const doc = { components: { ACBus: [bus], ThermalStandard: [generator] } };
+  expect(() => insertDocument(db, doc, { strict: true })).toThrow(/dynamic_injector/);
+  expect(insertDocument(db, doc).skipped_fields).toEqual({ ThermalStandard: { dynamic_injector: 1 } });
+});
+
+const DROPPED = parseJson(
+  readFileSync(fileURLToPath(new URL("../../../test/dropped_fields_vectors.json", import.meta.url)), "utf-8"),
+) as any;
+
+test("each dropped value is in the report", () => {
+  const db = fresh();
+  const report = insertDocument(db, DROPPED.document);
+  expect(JSON.parse(JSON.stringify(report))).toEqual(DROPPED.report);
+  for (const query of DROPPED.positive_zero) {
+    expect(Object.is(db.prepare(query).pluck().get(), 0), query).toBe(true);
+  }
+});
+
+const SERIES_IDS = JSON.parse(
+  readFileSync(fileURLToPath(new URL("../../../test/series_id_vectors.json", import.meta.url)), "utf-8"),
+);
+
+test("a new series never gets an id that a stored reference names", () => {
+  const db = fresh();
+  insertDocument(db, SERIES_IDS.first);
+  insertDocument(db, SERIES_IDS.second);
+  const ids = db.prepare("SELECT id FROM time_series_associations ORDER BY id").pluck().all();
+  expect(ids).toEqual(SERIES_IDS.series_ids);
+  const query =
+    "SELECT json_extract(value, '$.geo_json.association_id') FROM supplemental_attributes WHERE id = ?";
+  for (const [attribute, series] of Object.entries(SERIES_IDS.references)) {
+    expect(db.prepare(query).pluck().get(Number(attribute)), attribute).toBe(series);
+  }
+});
+
+test("the report counts a key that names a member of an object", () => {
+  const bus = { ...loneBus(golden()), constructor: 1, ...JSON.parse('{"__proto__": 2}') };
+  const report = insertDocument(fresh(), { components: { ACBus: [bus], constructor: [{ id: 999 }] } });
+  const json = JSON.stringify(report);
+  expect(json).toContain('"skipped_fields":{"ACBus":{"__proto__":1,"constructor":1}}');
+  expect(json).toContain('"unsupported":{"constructor":1}');
+});
+
+test("strict refuses a dropped value", () => {
+  const db = fresh();
+  for (const doc of [DROPPED.document, ...DROPPED.strict_refuses]) {
+    expect(() => insertDocument(db, doc, { strict: true })).toThrow(InsertError);
+  }
+  expect(count(db, "entities")).toBe(0);
 });

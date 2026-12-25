@@ -53,7 +53,23 @@ function open_database(path::AbstractString)
             ),
         )
     end
+    mismatch = application_id_mismatch(db)
+    if !isempty(mismatch)
+        close(db)
+        throw(GridDBToolsError("$path: $mismatch"))
+    end
     return db
+end
+
+# Why this package cannot write the database, or "" when it can.
+function application_id_mismatch(db::SQLite.DB)
+    found = scalar(db, "PRAGMA application_id")
+    expected = manifest().schema_application_id
+    if found == expected
+        return ""
+    end
+    return "database has application_id $found; this package writes $expected: " *
+           "build the database again from its document"
 end
 
 function seed_vocabulary!(db::SQLite.DB)

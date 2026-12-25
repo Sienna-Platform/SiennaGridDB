@@ -17,9 +17,9 @@ schemas, not SQL; the database is their storage format.
 | Python | [`sdk/python`](sdk/python/README.md) | create (insert) |
 | Julia | [`sdk/julia`](sdk/julia/README.md) | create (insert) |
 | TypeScript | [`sdk/typescript`](sdk/typescript/README.md) | create (insert); no time series values |
-| Rust | — | planned |
+| Rust | [`sdk/rust`](sdk/rust/README.md) | create, read, update, delete; program `sienna-griddb`; no time series values |
 
-Read, update and delete come next, in all four languages.
+Read, update and delete come next in Python, Julia and TypeScript.
 
 This repository is **not a general interface to the database**. It does not offer a
 query builder, an ORM or arbitrary SQL access. Anything outside the SDKs' CRUD calls
@@ -79,6 +79,17 @@ prints a row count. `just` is optional; the underlying commands are four `sqlite
 ```console
 for f in schema.sql triggers.sql unit_registry.sql views.sql; do sqlite3 $DB_NAME < schema/$f; done
 ```
+
+## Database version
+
+Two numbers in the file identify a database.
+
+- `PRAGMA user_version` names the SiennaSchemas release, as MAJOR*10000 + MINOR*100 + PATCH.
+- `PRAGMA application_id` names the revision of the database form. It is `1397161985`
+  (hex `53470001`: "SG" and revision 1).
+
+A database with `application_id = 0` is revision 0. It does not have the `system_settings`
+table or the revision 1 columns. Build it again from its document.
 
 ## Foreign keys
 
@@ -402,7 +413,8 @@ Both were run against a database built from `schema/schema.sql` + `triggers.sql`
 
 ## Insert SDKs
 
-`sdk/` holds the CRUD SDKs. Today they implement create: they insert Sienna OpenAPI SDK
+`sdk/` holds the CRUD SDKs. The Rust crate, [`sdk/rust`](sdk/rust/README.md), also reads,
+updates and deletes. All four implement create: they insert Sienna OpenAPI SDK
 objects into a GridDB database: [`sdk/python`](sdk/python/README.md),
 [`sdk/julia`](sdk/julia/README.md), and [`sdk/typescript`](sdk/typescript/README.md).
 None of them contains mapping logic. Each
@@ -413,7 +425,17 @@ out in that file.
 
 The release tarball holds the schema only. Use the SDKs from a clone at the release tag: each
 one reads the manifest of its own checkout and opens only a database whose `user_version`
-equals the manifest's `schema_user_version`.
+equals the manifest's `schema_user_version` and whose `application_id` equals its
+`schema_application_id`.
+
+The first document that an SDK stores writes the `system_settings` row. A later document does
+not change the row, and the report counts its document fields in `unsupported.document_fields`.
+A value in a field with no column, such as `dynamic_injector`, is counted in `skipped_fields`.
+The report also counts each other value that the database does not take: an unknown document key
+(`skipped_fields.document`), an unknown field of a row, and an unknown key of a split field such as
+`Y`. A `schema_version` other than the schema release, and a `data_source`, are in `unsupported`.
+This includes an older patch release, which the schema versioning rules of SiennaSchemas read as normal.
+With `strict`, each of these cases fails the insert.
 
 - **Files and portfolios.** `insert_file` (Julia `insert_file!`, TypeScript `insertFile`) and the CLIs' `build` take a document file or a bundle directory holding one `.json` document.
   A portfolio's `base_system_file` goes in first, then the portfolio, in one transaction; each document's sidecar is its own `time_series_storage_file`, resolved next to it.

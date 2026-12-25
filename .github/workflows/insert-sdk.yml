@@ -108,3 +108,40 @@ jobs:
             python3 ../../scripts/check_insert_parity.py --db /tmp/ts_$c.sqlite --report /tmp/ts_$c.report.json \
               --expected-dump ../../test/fixtures/insert/case14_$c.dump.json --expected-report ../../test/fixtures/insert/case14_$c.report.json
           done
+
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Checkout power-openapi-models (golden fixtures)
+        uses: actions/checkout@v4
+        with:
+          repository: Sienna-Platform/power-openapi-models
+          ref: 81a1e67bcd04f37024d4cbd99d450cdeab7fefda
+          path: power-openapi-models
+          fetch-depth: 1
+      # The tests compare with the Python SDK, which needs no package to build a database.
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Generate golden fixtures
+        run: python3 test/prepare_fixtures.py
+      - name: Toolchain
+        working-directory: sdk/rust
+        run: rustup toolchain install
+      - name: Format and lints
+        working-directory: sdk/rust
+        run: |
+          cargo fmt --check
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Test
+        working-directory: sdk/rust
+        run: cargo test --locked
+      - name: Parity
+        working-directory: sdk/rust
+        run: |
+          for c in NATURAL_UNITS COMPONENT_BASE; do
+            cargo run --locked --release -- build ../../test/fixtures/insert/case14_$c.json /tmp/rs_$c.sqlite > /tmp/rs_$c.report.json
+            python3 ../../scripts/check_insert_parity.py --db /tmp/rs_$c.sqlite --report /tmp/rs_$c.report.json \
+              --expected-dump ../../test/fixtures/insert/case14_$c.dump.json --expected-report ../../test/fixtures/insert/case14_$c.report.json
+          done

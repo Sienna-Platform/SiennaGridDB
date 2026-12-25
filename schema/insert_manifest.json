@@ -19,6 +19,12 @@
           "path": "attribute_type"
         }
       ],
+      "columns": [
+        "component_id",
+        "component_type",
+        "attribute_id",
+        "attribute_type"
+      ],
       "references": [
         "component_id",
         "attribute_id"
@@ -41,6 +47,11 @@
           "path": "group_index"
         }
       ],
+      "columns": [
+        "plant_id",
+        "entity_id",
+        "group_index"
+      ],
       "references": [
         "plant_id",
         "entity_id"
@@ -58,6 +69,10 @@
           "encode": "int",
           "path": "entity_id"
         }
+      ],
+      "columns": [
+        "service_id",
+        "entity_id"
       ],
       "references": [
         "service_id",
@@ -85,6 +100,12 @@
           "path": "hrsg_index"
         }
       ],
+      "columns": [
+        "plant_id",
+        "entity_id",
+        "role",
+        "hrsg_index"
+      ],
       "references": [
         "plant_id",
         "entity_id"
@@ -102,6 +123,10 @@
           "encode": "int",
           "path": "entity_id"
         }
+      ],
+      "columns": [
+        "trading_hub_id",
+        "entity_id"
       ],
       "references": [
         "trading_hub_id",
@@ -157,8 +182,32 @@
           "path": "load_zone"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "area",
+        "base_voltage",
+        "number",
+        "available",
+        "bustype",
+        "voltage_setpoint",
+        "voltage_limits",
+        "load_zone"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'ac_buses', 'ACBus')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "available",
+        "id",
+        "name",
+        "number"
+      ],
       "row_sql": "INSERT INTO ac_buses (id, name, area, base_voltage, number, available, bustype, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
       "table": "ac_buses"
@@ -211,8 +260,51 @@
           "path": "end_region"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "power_systems_type",
+        "available",
+        "capital_costs",
+        "financial_data",
+        "unit_size",
+        "capacity_limits",
+        "line_loss",
+        "start_region",
+        "end_region"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "capital_costs": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "unit_size": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transport_technologies', 'AggregateTransportTechnology')",
+      "integers": [
+        "capital_costs.capital_cost.function_data.association_id",
+        "capital_costs.capital_cost.initial_input_association_id",
+        "capital_costs.capital_cost.input_at_zero_association_id",
+        "financial_data.capital_recovery_period",
+        "financial_data.technology_base_year"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "end_region",
+        "financial_data",
+        "id",
+        "name",
+        "power_systems_type",
+        "start_region"
+      ],
       "row_sql": "INSERT INTO transport_technologies (id, name, power_systems_type, available, capital_costs, financial_data, unit_size, capacity_limits, line_loss, start_region, end_region) VALUES (?, ?, ?, COALESCE(?, 1), COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), ?, COALESCE(?, 0.0), ?, ?, ?, ?)",
       "skip": [],
       "table": "transport_technologies"
@@ -233,8 +325,22 @@
           "path": "to_id"
         }
       ],
+      "columns": [
+        "id",
+        "from_id",
+        "to_id"
+      ],
+      "constants": {},
+      "defaults": {},
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'arcs', 'Arc')",
+      "integers": [],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "from_id",
+        "id",
+        "to_id"
+      ],
       "row_sql": "INSERT INTO arcs (id, from_id, to_id) VALUES (?, ?, ?)",
       "skip": [],
       "table": "arcs"
@@ -293,8 +399,33 @@
           "path": "power_units"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "peak_active_power",
+        "peak_reactive_power",
+        "load_response",
+        "base_power",
+        "power_units"
+      ],
+      "constants": {},
+      "defaults": {
+        "load_response": 0.0,
+        "peak_active_power": 0.0,
+        "peak_reactive_power": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'planning_regions', 'Area')",
+      "integers": [
+        "out_of_area_load_ids.*"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "base_power",
+        "id",
+        "name",
+        "power_units"
+      ],
       "row_sql": "INSERT INTO planning_regions (id, name, peak_active_power, peak_reactive_power, load_response, base_power, power_units) VALUES (?, ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), ?, ?)",
       "skip": [],
       "table": "planning_regions"
@@ -343,8 +474,37 @@
           "path": "to_area"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "max_flow_from",
+        "max_flow_to",
+        "base_power",
+        "power_units",
+        "available",
+        "scheduled_transfer",
+        "from_area",
+        "to_area"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transmission_interchanges', 'AreaInterchange')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "available",
+        "base_power",
+        "flow_limits",
+        "from_area",
+        "id",
+        "name",
+        "power_units",
+        "scheduled_transfer",
+        "to_area"
+      ],
       "row_sql": "INSERT INTO transmission_interchanges (id, name, max_flow_from, max_flow_to, base_power, power_units, available, scheduled_transfer, from_area, to_area) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "transmission_interchanges"
@@ -389,8 +549,31 @@
           "path": "load_zone"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "area",
+        "base_voltage",
+        "number",
+        "available",
+        "voltage_setpoint",
+        "voltage_limits",
+        "load_zone"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'dc_buses', 'DCBus')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "available",
+        "id",
+        "name",
+        "number"
+      ],
       "row_sql": "INSERT INTO dc_buses (id, name, area, base_voltage, number, available, voltage_setpoint, voltage_limits, load_zone) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "dc_buses"
@@ -481,8 +664,32 @@
           "path": "power_systems_type"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "region",
+        "power_systems_type"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'demand_technologies', 'DemandRequirement')",
+      "integers": [
+        "new_construction_year",
+        "region.*",
+        "unserved_demand_curve.function_data.association_id",
+        "unserved_demand_curve.initial_input_association_id",
+        "unserved_demand_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "id",
+        "name",
+        "power_systems_type"
+      ],
       "row_sql": "INSERT INTO demand_technologies (id, name, available, region, power_systems_type) VALUES (?, ?, COALESCE(?, TRUE), ?, ?)",
       "skip": [],
       "table": "demand_technologies"
@@ -497,6 +704,10 @@
         {
           "encode": "text",
           "path": "name"
+        },
+        {
+          "encode": "bool",
+          "path": "available"
         },
         {
           "encode": "int",
@@ -547,12 +758,47 @@
           "path": "operational_flow_limit"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'discrete_controlled_ac_branches', 'DiscreteControlledACBranch')",
-      "rank": 1,
-      "row_sql": "INSERT INTO discrete_controlled_ac_branches (id, name, arc_id, r, x, rating, rating_b, rating_c, base_power, power_units, discrete_branch_type, branch_status, normal_branch_status, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'OTHER'), COALESCE(?, 'CLOSED'), COALESCE(?, 'CLOSED'), ?)",
-      "skip": [
-        "available"
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "arc_id",
+        "r",
+        "x",
+        "rating",
+        "rating_b",
+        "rating_c",
+        "base_power",
+        "power_units",
+        "discrete_branch_type",
+        "branch_status",
+        "normal_branch_status",
+        "operational_flow_limit"
       ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "branch_status": "CLOSED",
+        "discrete_branch_type": "OTHER",
+        "normal_branch_status": "CLOSED"
+      },
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'discrete_controlled_ac_branches', 'DiscreteControlledACBranch')",
+      "integers": [],
+      "on_clear": {},
+      "rank": 1,
+      "required": [
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units",
+        "r",
+        "rating",
+        "x"
+      ],
+      "row_sql": "INSERT INTO discrete_controlled_ac_branches (id, name, available, arc_id, r, x, rating, rating_b, rating_c, base_power, power_units, discrete_branch_type, branch_status, normal_branch_status, operational_flow_limit) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'OTHER'), COALESCE(?, 'CLOSED'), COALESCE(?, 'CLOSED'), ?)",
+      "skip": [],
       "table": "discrete_controlled_ac_branches"
     },
     "EnergyReservoirStorage": {
@@ -667,8 +913,121 @@
           "path": "operation_cost"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "storage_technology_type",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "storage_capacity",
+        "energy_units",
+        "storage_level_limits",
+        "initial_storage_capacity_level",
+        "input_active_power_limits",
+        "output_active_power_limits",
+        "efficiency",
+        "reactive_power_limits",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "available",
+        "conversion_factor",
+        "storage_target",
+        "cycle_limits",
+        "ramp_limits",
+        "self_discharge",
+        "standing_loss",
+        "operation_cost"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conversion_factor": 1.0,
+        "cycle_limits": 10000,
+        "energy_units": "MWH",
+        "operation_cost": {
+          "charge_variable_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST"
+          },
+          "cost_type": "STORAGE",
+          "discharge_variable_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST"
+          }
+        },
+        "self_discharge": 0.0,
+        "standing_loss": 0.0,
+        "storage_target": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'storage_units', 'EnergyReservoirStorage')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.charge_variable_cost.value_curve.function_data.association_id",
+        "operation_cost.charge_variable_cost.value_curve.initial_input_association_id",
+        "operation_cost.charge_variable_cost.value_curve.input_at_zero_association_id",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.discharge_variable_cost.value_curve.function_data.association_id",
+        "operation_cost.discharge_variable_cost.value_curve.initial_input_association_id",
+        "operation_cost.discharge_variable_cost.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "efficiency",
+        "id",
+        "initial_storage_capacity_level",
+        "input_active_power_limits",
+        "name",
+        "operation_cost",
+        "output_active_power_limits",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint",
+        "storage_capacity",
+        "storage_level_limits",
+        "storage_technology_type"
+      ],
       "row_sql": "INSERT INTO storage_units (id, name, prime_mover_type, storage_technology_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, storage_capacity, energy_units, storage_level_limits, initial_storage_capacity_level, input_active_power_limits, output_active_power_limits, efficiency, reactive_power_limits, active_power_setpoint, reactive_power_setpoint, available, conversion_factor, storage_target, cycle_limits, ramp_limits, self_discharge, standing_loss, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'MWH'), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 10000), ?, COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, '{\"charge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"},\"cost_type\":\"STORAGE\",\"discharge_variable_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\"}}'))",
       "skip": [
         "dynamic_injector"
@@ -746,8 +1105,42 @@
           "path": "conformity"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "active_power",
+        "reactive_power",
+        "max_active_power",
+        "max_reactive_power",
+        "conformity"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conformity": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'ExponentialLoad')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power",
+        "alpha",
+        "available",
+        "base_power",
+        "beta",
+        "bus",
+        "id",
+        "max_active_power",
+        "max_reactive_power",
+        "name",
+        "power_units",
+        "reactive_power"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, active_power, reactive_power, max_active_power, max_reactive_power, conformity) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, COALESCE(?, 'UNDEFINED'))",
       "skip": [
         "dynamic_injector"
@@ -802,8 +1195,38 @@
           "path": "max_shunt_current"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "remote_regulated_bus",
+        "base_power",
+        "power_units",
+        "max_reactive_power",
+        "shunt_control_type",
+        "available",
+        "control_mode",
+        "max_shunt_current"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "max_reactive_power": 9999.0,
+        "shunt_control_type": "STATCOM"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'facts_control_devices', 'FACTSControlDevice')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "max_shunt_current",
+        "name",
+        "power_units"
+      ],
       "row_sql": "INSERT INTO facts_control_devices (id, name, bus, remote_regulated_bus, base_power, power_units, max_reactive_power, shunt_control_type, available, control_mode, max_shunt_current) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, 9999.0), COALESCE(?, 'STATCOM'), COALESCE(?, 1), ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -846,8 +1269,35 @@
           "path": "base_power"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "available",
+        "y_g",
+        "y_b",
+        "admittance_units",
+        "base_power"
+      ],
+      "constants": {},
+      "defaults": {
+        "Y.imag": 0.0,
+        "Y.real": 0.0,
+        "admittance_units": "COMPONENT_MVAR",
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'fixed_admittance', 'FixedAdmittance')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "Y",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name"
+      ],
       "row_sql": "INSERT INTO fixed_admittance (id, name, bus, available, y_g, y_b, admittance_units, base_power) VALUES (?, ?, ?, COALESCE(?, 1), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_MVAR'), ?)",
       "skip": [
         "dynamic_injector"
@@ -894,8 +1344,35 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "r",
+        "x",
+        "base_power",
+        "power_units",
+        "available",
+        "operational_flow_limit"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'generic_arc_impedances', 'GenericArcImpedance')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units",
+        "r",
+        "x"
+      ],
       "row_sql": "INSERT INTO generic_arc_impedances (id, name, arc_id, r, x, base_power, power_units, available, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?)",
       "skip": [],
       "table": "generic_arc_impedances"
@@ -928,8 +1405,33 @@
           "path": "variable"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "requirement",
+        "reserve_direction",
+        "variable"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'reserves', 'GroupReserve')",
+      "integers": [
+        "variable.value_curve.function_data.association_id",
+        "variable.value_curve.initial_input_association_id",
+        "variable.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "id",
+        "name",
+        "requirement",
+        "reserve_direction"
+      ],
       "row_sql": "INSERT INTO reserves (id, name, available, requirement, reserve_direction, variable) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "reserves"
@@ -1010,8 +1512,98 @@
           "path": "time_at_status"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "operation_cost",
+        "time_at_status"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "operation_cost": {
+          "cost_type": "HYDRO_GEN",
+          "fixed": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "HY",
+        "status": "OFFLINE",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroDispatch')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), ?, ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
@@ -1182,8 +1774,109 @@
           "path": "time_at_status"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "commitment_mode",
+        "operating_mode",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "powerhouse_elevation",
+        "outflow_limits",
+        "conversion_factor",
+        "travel_time",
+        "operation_cost",
+        "time_at_status"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "commitment_mode": "COMMITTED",
+        "conversion_factor": 1.0,
+        "operating_mode": "OFF",
+        "operation_cost": {
+          "cost_type": "HYDRO_GEN",
+          "fixed": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "powerhouse_elevation": 0.0,
+        "prime_mover_type": "PS",
+        "status": "OFFLINE",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroPumpTurbine')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_limits_pump",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "powerhouse_elevation",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, operating_mode, active_power_setpoint, reactive_power_setpoint, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'PS'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), COALESCE(?, 'OFF'), ?, ?, COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
@@ -1269,8 +1962,76 @@
           "path": "evaporative_loss"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "storage_level_limits",
+        "initial_level",
+        "spillage_limits",
+        "inflow",
+        "outflow",
+        "level_targets",
+        "intake_elevation",
+        "head_to_volume_factor",
+        "operation_cost",
+        "level_data_type",
+        "evaporative_loss"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "evaporative_loss": 0.0,
+        "inflow": 0.0,
+        "intake_elevation": 0.0,
+        "level_data_type": "USABLE_VOLUME",
+        "operation_cost": {
+          "cost_type": "HYDRO_RES",
+          "level_shortage_cost": 0,
+          "level_surplus_cost": 0,
+          "spillage_cost": 0
+        },
+        "outflow": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_reservoirs', 'HydroReservoir')",
+      "integers": [
+        "downstream_turbines.*",
+        "head_to_volume_factor.association_id",
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "upstream_reservoirs.*",
+        "upstream_turbines.*"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "head_to_volume_factor",
+        "id",
+        "inflow",
+        "initial_level",
+        "intake_elevation",
+        "name",
+        "operation_cost",
+        "outflow",
+        "storage_level_limits"
+      ],
       "row_sql": "INSERT INTO hydro_reservoirs (id, name, available, storage_level_limits, initial_level, spillage_limits, inflow, outflow, level_targets, intake_elevation, head_to_volume_factor, operation_cost, level_data_type, evaporative_loss) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?, COALESCE(?, 0.0), COALESCE(?, 0.0), ?, COALESCE(?, 0.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_RES\",\"level_shortage_cost\":0,\"level_surplus_cost\":0,\"spillage_cost\":0}'), COALESCE(?, 'USABLE_VOLUME'), COALESCE(?, 0.0))",
       "skip": [],
       "table": "hydro_reservoirs"
@@ -1389,8 +2150,105 @@
           "path": "time_at_status"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "commitment_mode",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "powerhouse_elevation",
+        "outflow_limits",
+        "conversion_factor",
+        "travel_time",
+        "operation_cost",
+        "time_at_status"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "commitment_mode": "COMMITTED",
+        "conversion_factor": 1.0,
+        "operation_cost": {
+          "cost_type": "HYDRO_GEN",
+          "fixed": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "powerhouse_elevation": 0.0,
+        "prime_mover_type": "HY",
+        "status": "OFFLINE",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'hydro_generators', 'HydroTurbine')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO hydro_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, powerhouse_elevation, outflow_limits, conversion_factor, travel_time, operation_cost, time_at_status) VALUES (?, ?, COALESCE(?, 'HY'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'OFFLINE'), COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, 0.0), ?, COALESCE(?, 1.0), ?, COALESCE(?, '{\"cost_type\":\"HYDRO_GEN\",\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0))",
       "skip": [
         "dynamic_injector"
@@ -1524,8 +2382,52 @@
           "path": "reactive_power_setpoint"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "remote_regulated_bus",
+        "dc_bus",
+        "dc_control",
+        "ac_control",
+        "base_power",
+        "power_units",
+        "power_factor_weighting_fraction",
+        "voltage_limits",
+        "available",
+        "rating",
+        "active_power_limits",
+        "reactive_power_limits",
+        "dc_power_setpoint",
+        "power_factor_setpoint",
+        "reactive_power_setpoint"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "power_factor_weighting_fraction": 1.0,
+        "voltage_limits": {
+          "max": 999.9,
+          "min": 0
+        }
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'interconnecting_converters', 'InterconnectingConverter')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "ac_control",
+        "active_power_limits",
+        "available",
+        "base_power",
+        "bus",
+        "dc_bus",
+        "dc_control",
+        "id",
+        "name",
+        "power_units",
+        "rating"
+      ],
       "row_sql": "INSERT INTO interconnecting_converters (id, name, bus, remote_regulated_bus, dc_bus, dc_control, ac_control, base_power, power_units, power_factor_weighting_fraction, voltage_limits, available, rating, active_power_limits, reactive_power_limits, dc_power_setpoint, power_factor_setpoint, reactive_power_setpoint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1.0), COALESCE(?, '{\"max\":999.9,\"min\":0}'), COALESCE(?, 1), ?, ?, ?, ?, ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -1587,8 +2489,63 @@
           "path": "conformity"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "active_power",
+        "reactive_power",
+        "max_active_power",
+        "max_reactive_power",
+        "conformity"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conformity": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'InterruptiblePowerLoad')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "max_active_power",
+        "max_reactive_power",
+        "name",
+        "operation_cost",
+        "power_units",
+        "reactive_power"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, active_power, reactive_power, max_active_power, max_reactive_power, conformity) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, COALESCE(?, 'UNDEFINED'))",
       "skip": [
         "dynamic_injector"
@@ -1814,8 +2771,55 @@
           "path": "conformity"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "conformity"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conformity": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'InterruptibleStandardLoad')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, conformity) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'UNDEFINED'))",
       "skip": [
         "dynamic_injector"
@@ -1890,8 +2894,49 @@
           "path": "angle_limits"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "continuous_rating",
+        "r",
+        "x",
+        "b",
+        "g",
+        "parameter_units",
+        "base_power",
+        "power_units",
+        "available",
+        "rating_b",
+        "rating_c",
+        "operational_flow_limit",
+        "angle_limits"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "g": {
+          "from": 0,
+          "to": 0
+        },
+        "parameter_units": "COMPONENT_BASE"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transmission_lines', 'Line')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "angle_limits",
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units",
+        "r",
+        "rating",
+        "x"
+      ],
       "row_sql": "INSERT INTO transmission_lines (id, name, arc_id, continuous_rating, r, x, b, g, parameter_units, base_power, power_units, available, rating_b, rating_c, operational_flow_limit, angle_limits) VALUES (?, ?, ?, ?, ?, ?, ?, COALESCE(?, '{\"from\":0,\"to\":0}'), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
       "table": "transmission_lines"
@@ -1948,14 +2993,33 @@
         {
           "encode": "text",
           "path": "name"
+        },
+        {
+          "encode": "text",
+          "path": "power_units"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'LoadZone')",
-      "rank": 0,
-      "row_sql": "INSERT INTO balancing_topologies (id, name) VALUES (?, ?)",
-      "skip": [
+      "columns": [
+        "id",
+        "name",
         "power_units"
       ],
+      "constants": {},
+      "defaults": {},
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'balancing_topologies', 'LoadZone')",
+      "integers": [],
+      "on_clear": {},
+      "rank": 0,
+      "required": [
+        "base_power",
+        "id",
+        "name",
+        "peak_active_power",
+        "peak_reactive_power",
+        "power_units"
+      ],
+      "row_sql": "INSERT INTO balancing_topologies (id, name, power_units) VALUES (?, ?, ?)",
+      "skip": [],
       "table": "balancing_topologies"
     },
     "LogicalGenerationUnit": {
@@ -2080,8 +3144,107 @@
           "path": "switching_times"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "fuel",
+        "balancing_topology",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "commitment_mode",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "operation_cost",
+        "time_at_status",
+        "switching_times"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "commitment_mode": "COMMITTED",
+        "fuel": "OTHER",
+        "operation_cost": {
+          "cost_type": "THERMAL",
+          "fixed": 0,
+          "shut_down": 0,
+          "start_up": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "OT",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'LogicalGenerationUnit')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id",
+        "start_types"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "fuel",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint",
+        "start_types",
+        "status"
+      ],
       "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
       "skip": [],
       "table": "thermal_generators"
@@ -2163,8 +3326,37 @@
           "path": "max_active_power"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "active_power",
+        "reactive_power",
+        "max_active_power"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'MotorLoad')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "max_active_power",
+        "name",
+        "power_units",
+        "rating",
+        "reactive_power"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, active_power, reactive_power, max_active_power) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -2249,8 +3441,50 @@
           "path": "capacity_limits"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "power_systems_type",
+        "available",
+        "capital_costs",
+        "financial_data",
+        "unit_size",
+        "start_node",
+        "end_node",
+        "capacity_limits"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "capital_costs": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "unit_size": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transport_technologies', 'NodalACTransportTechnology')",
+      "integers": [
+        "capital_costs.capital_cost.function_data.association_id",
+        "capital_costs.capital_cost.initial_input_association_id",
+        "capital_costs.capital_cost.input_at_zero_association_id",
+        "financial_data.capital_recovery_period",
+        "financial_data.technology_base_year"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "end_node",
+        "financial_data",
+        "id",
+        "name",
+        "power_systems_type",
+        "start_node"
+      ],
       "row_sql": "INSERT INTO transport_technologies (id, name, power_systems_type, available, capital_costs, financial_data, unit_size, start_node, end_node, capacity_limits) VALUES (?, ?, ?, COALESCE(?, 1), COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), ?, COALESCE(?, 0.0), ?, ?, ?)",
       "skip": [],
       "table": "transport_technologies"
@@ -2303,8 +3537,54 @@
           "path": "line_loss"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "power_systems_type",
+        "available",
+        "capital_costs",
+        "financial_data",
+        "unit_size",
+        "start_node",
+        "end_node",
+        "capacity_limits",
+        "line_loss"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "capital_costs": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "unit_size": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transport_technologies', 'NodalHVDCTransportTechnology')",
+      "integers": [
+        "capital_costs.capital_cost.function_data.association_id",
+        "capital_costs.capital_cost.initial_input_association_id",
+        "capital_costs.capital_cost.input_at_zero_association_id",
+        "financial_data.capital_recovery_period",
+        "financial_data.technology_base_year",
+        "line_loss.function_data.association_id",
+        "line_loss.initial_input_association_id",
+        "line_loss.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "end_node",
+        "financial_data",
+        "id",
+        "name",
+        "power_systems_type",
+        "start_node"
+      ],
       "row_sql": "INSERT INTO transport_technologies (id, name, power_systems_type, available, capital_costs, financial_data, unit_size, start_node, end_node, capacity_limits, line_loss) VALUES (?, ?, ?, COALESCE(?, 1), COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), ?, COALESCE(?, 0.0), ?, ?, ?, ?)",
       "skip": [],
       "table": "transport_technologies"
@@ -2353,8 +3633,41 @@
           "path": "variable"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "time_frame",
+        "requirement",
+        "sustained_time",
+        "max_output_fraction",
+        "max_participation_factor",
+        "deployed_fraction",
+        "variable"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "deployed_fraction": 0.0,
+        "max_output_fraction": 1.0,
+        "max_participation_factor": 1.0,
+        "requirement": 0.0,
+        "sustained_time": 60.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'reserves', 'OfflineReserve')",
+      "integers": [
+        "variable.value_curve.function_data.association_id",
+        "variable.value_curve.initial_input_association_id",
+        "variable.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "id",
+        "name",
+        "time_frame"
+      ],
       "row_sql": "INSERT INTO reserves (id, name, available, time_frame, requirement, sustained_time, max_output_fraction, max_participation_factor, deployed_fraction, variable) VALUES (?, ?, COALESCE(?, 1), ?, COALESCE(?, 0.0), COALESCE(?, 60.0), COALESCE(?, 1.0), COALESCE(?, 1.0), COALESCE(?, 0.0), ?)",
       "skip": [],
       "table": "reserves"
@@ -2407,8 +3720,43 @@
           "path": "variable"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "time_frame",
+        "requirement",
+        "sustained_time",
+        "max_output_fraction",
+        "max_participation_factor",
+        "deployed_fraction",
+        "reserve_direction",
+        "variable"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "deployed_fraction": 0.0,
+        "max_output_fraction": 1.0,
+        "max_participation_factor": 1.0,
+        "requirement": 0.0,
+        "sustained_time": 60.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'reserves', 'OnlineReserve')",
+      "integers": [
+        "variable.value_curve.function_data.association_id",
+        "variable.value_curve.initial_input_association_id",
+        "variable.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "id",
+        "name",
+        "reserve_direction",
+        "time_frame"
+      ],
       "row_sql": "INSERT INTO reserves (id, name, available, time_frame, requirement, sustained_time, max_output_fraction, max_participation_factor, deployed_fraction, reserve_direction, variable) VALUES (?, ?, COALESCE(?, 1), ?, COALESCE(?, 0.0), COALESCE(?, 60.0), COALESCE(?, 1.0), COALESCE(?, 1.0), COALESCE(?, 0.0), ?, ?)",
       "skip": [],
       "table": "reserves"
@@ -2453,8 +3801,48 @@
           "path": "linked_crr"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "from_id",
+        "to_id",
+        "max_active_power",
+        "spread_bid",
+        "price_limits",
+        "linked_crr"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'point_to_point_bids', 'PointToPointBid')",
+      "integers": [
+        "spread_bid.ancillary_service_offers.*",
+        "spread_bid.curve_multistep",
+        "spread_bid.curve_style",
+        "spread_bid.decremental_offer_curves.value_curve.function_data.association_id",
+        "spread_bid.decremental_offer_curves.value_curve.initial_input_association_id",
+        "spread_bid.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "spread_bid.incremental_offer_curves.value_curve.function_data.association_id",
+        "spread_bid.incremental_offer_curves.value_curve.initial_input_association_id",
+        "spread_bid.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "spread_bid.minimum_energy_offer.function_data.association_id",
+        "spread_bid.shut_down.function_data.association_id",
+        "spread_bid.start_up_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "from_id",
+        "id",
+        "max_active_power",
+        "name",
+        "price_limits",
+        "spread_bid",
+        "to_id"
+      ],
       "row_sql": "INSERT INTO point_to_point_bids (id, name, available, from_id, to_id, max_active_power, spread_bid, price_limits, linked_crr) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, ?)",
       "skip": [],
       "table": "point_to_point_bids"
@@ -2507,8 +3895,40 @@
           "path": "conformity"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "active_power",
+        "reactive_power",
+        "max_active_power",
+        "max_reactive_power",
+        "conformity"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conformity": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'PowerLoad')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "max_active_power",
+        "max_reactive_power",
+        "name",
+        "power_units",
+        "reactive_power"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, active_power, reactive_power, max_active_power, max_reactive_power, conformity) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, COALESCE(?, 'UNDEFINED'))",
       "skip": [
         "dynamic_injector"
@@ -2575,8 +3995,113 @@
           "path": "operation_cost"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "power_factor_setpoint",
+        "reactive_power_limits",
+        "available",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "operation_cost"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "operation_cost": {
+          "cost_type": "RENEWABLE",
+          "curtailment_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          },
+          "fixed": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        }
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'renewable_generators', 'RenewableDispatch')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curtailment_cost.value_curve.function_data.association_id",
+        "operation_cost.curtailment_cost.value_curve.initial_input_association_id",
+        "operation_cost.curtailment_cost.value_curve.input_at_zero_association_id",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_factor_setpoint",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, remote_regulated_bus, rating, base_power, power_units, power_factor_setpoint, reactive_power_limits, available, active_power_setpoint, reactive_power_setpoint, operation_cost) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, '{\"cost_type\":\"RENEWABLE\",\"curtailment_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"fixed\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
       "skip": [
         "dynamic_injector"
@@ -2631,8 +4156,40 @@
           "path": "reactive_power_setpoint"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "balancing_topology",
+        "rating",
+        "base_power",
+        "power_units",
+        "power_factor_setpoint",
+        "available",
+        "active_power_setpoint",
+        "reactive_power_setpoint"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'renewable_generators', 'RenewableNonDispatch')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "power_factor_setpoint",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO renewable_generators (id, name, prime_mover_type, balancing_topology, rating, base_power, power_units, power_factor_setpoint, available, active_power_setpoint, reactive_power_setpoint) VALUES (?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -2699,8 +4256,43 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "continuous_rating",
+        "r",
+        "x",
+        "bypassed",
+        "parameter_units",
+        "base_power",
+        "power_units",
+        "available",
+        "rating_b",
+        "rating_c",
+        "operational_flow_limit"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "bypassed": false,
+        "parameter_units": "COMPONENT_BASE"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'series_compensators', 'SeriesCompensator')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units",
+        "r",
+        "rating",
+        "x"
+      ],
       "row_sql": "INSERT INTO series_compensators (id, name, arc_id, continuous_rating, r, x, bypassed, parameter_units, base_power, power_units, available, rating_b, rating_c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, ?, COALESCE(?, FALSE), COALESCE(?, 'COMPONENT_BASE'), ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "series_compensators"
@@ -2782,8 +4374,64 @@
           "path": "max_reactive_power"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "active_power",
+        "reactive_power",
+        "max_active_power",
+        "max_reactive_power"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'ShiftablePowerLoad')",
+      "integers": [
+        "load_balance_time_horizon",
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power",
+        "active_power_limits",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "load_balance_time_horizon",
+        "max_active_power",
+        "max_reactive_power",
+        "name",
+        "operation_cost",
+        "power_units",
+        "reactive_power"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, active_power, reactive_power, max_active_power, max_reactive_power) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -2866,8 +4514,120 @@
           "path": "operation_cost"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "remote_regulated_bus",
+        "available",
+        "base_voltage",
+        "base_power",
+        "power_units",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "active_power_limits",
+        "reactive_power_limits",
+        "internal_voltage",
+        "internal_angle",
+        "r_th",
+        "x_th",
+        "parameter_units",
+        "operation_cost"
+      ],
+      "constants": {},
+      "defaults": {
+        "R_th": 0.0,
+        "X_th": 0.0,
+        "active_power_limits": {
+          "max": 0,
+          "min": 0
+        },
+        "available": true,
+        "base_power": 100.0,
+        "internal_angle": 0.0,
+        "internal_voltage": 1.0,
+        "operation_cost": {
+          "cost_type": "IMPORTEXPORT",
+          "energy_export_weekly_limit": 1000000,
+          "energy_import_weekly_limit": 1000000,
+          "export_offer_curves": {
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          },
+          "import_offer_curves": {
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "parameter_units": "COMPONENT_BASE",
+        "reactive_power_limits": {
+          "max": 0,
+          "min": 0
+        }
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'sources', 'Source')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_setpoint",
+        "available",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO sources (id, name, bus, remote_regulated_bus, available, base_voltage, base_power, power_units, active_power_setpoint, reactive_power_setpoint, active_power_limits, reactive_power_limits, internal_voltage, internal_angle, r_th, x_th, parameter_units, operation_cost) VALUES (?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 100.0), ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, '{\"cost_type\":\"IMPORTEXPORT\",\"energy_export_weekly_limit\":1000000,\"energy_import_weekly_limit\":1000000,\"export_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}},\"import_offer_curves\":{\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'))",
       "skip": [
         "dynamic_injector"
@@ -3087,8 +4847,32 @@
           "path": "conformity"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "balancing_topology",
+        "base_power",
+        "power_units",
+        "available",
+        "conformity"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "conformity": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'loads', 'StandardLoad')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "power_units"
+      ],
       "row_sql": "INSERT INTO loads (id, name, balancing_topology, base_power, power_units, available, conformity) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'UNDEFINED'))",
       "skip": [
         "dynamic_injector"
@@ -3195,8 +4979,116 @@
           "path": "financial_data"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "storage_tech",
+        "region",
+        "power_systems_type",
+        "lifetime",
+        "unit_size_charge",
+        "unit_size_discharge",
+        "unit_size_energy",
+        "capacity_limits_charge",
+        "capacity_limits_discharge",
+        "capacity_limits_energy",
+        "available",
+        "duration_limits",
+        "efficiency",
+        "min_discharge_fraction",
+        "losses",
+        "capital_costs_charge",
+        "capital_costs_discharge",
+        "capital_costs_energy",
+        "interconnection_cost",
+        "operation_costs",
+        "financial_data"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "capital_costs.discharge_capital_cost": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "capital_costs.energy_capital_cost": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "capital_costs.interconnection_cost": 0.0,
+        "lifetime": 100,
+        "losses": 1.0,
+        "min_discharge_fraction": 0.0,
+        "operation_costs": {
+          "cost_type": "THERMAL",
+          "fixed": 0,
+          "shut_down": 0,
+          "start_up": 0,
+          "variable": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "OT",
+        "storage_tech": "OTHER_CHEM",
+        "unit_size_discharge": 0.0,
+        "unit_size_energy": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'storage_technologies', 'StorageTechnology')",
+      "integers": [
+        "capital_costs.charge_capital_cost.function_data.association_id",
+        "capital_costs.charge_capital_cost.initial_input_association_id",
+        "capital_costs.charge_capital_cost.input_at_zero_association_id",
+        "capital_costs.discharge_capital_cost.function_data.association_id",
+        "capital_costs.discharge_capital_cost.initial_input_association_id",
+        "capital_costs.discharge_capital_cost.input_at_zero_association_id",
+        "capital_costs.energy_capital_cost.function_data.association_id",
+        "capital_costs.energy_capital_cost.initial_input_association_id",
+        "capital_costs.energy_capital_cost.input_at_zero_association_id",
+        "financial_data.capital_recovery_period",
+        "financial_data.technology_base_year",
+        "operation_costs.charge_variable_cost.value_curve.function_data.association_id",
+        "operation_costs.charge_variable_cost.value_curve.initial_input_association_id",
+        "operation_costs.charge_variable_cost.value_curve.input_at_zero_association_id",
+        "operation_costs.discharge_variable_cost.value_curve.function_data.association_id",
+        "operation_costs.discharge_variable_cost.value_curve.initial_input_association_id",
+        "operation_costs.discharge_variable_cost.value_curve.input_at_zero_association_id",
+        "region.*"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "financial_data",
+        "id",
+        "name",
+        "power_systems_type"
+      ],
       "row_sql": "INSERT INTO storage_technologies (id, name, prime_mover_type, storage_tech, region, power_systems_type, lifetime, unit_size_charge, unit_size_discharge, unit_size_energy, capacity_limits_charge, capacity_limits_discharge, capacity_limits_energy, available, duration_limits, efficiency, min_discharge_fraction, losses, capital_costs_charge, capital_costs_discharge, capital_costs_energy, interconnection_cost, operation_costs, financial_data) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER_CHEM'), ?, ?, COALESCE(?, 100), ?, COALESCE(?, 0.0), COALESCE(?, 0.0), ?, ?, ?, COALESCE(?, 1), ?, ?, COALESCE(?, 0.0), COALESCE(?, 1.0), ?, COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), COALESCE(?, 0.0), COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), ?)",
       "skip": [],
       "table": "storage_technologies"
@@ -3285,8 +5177,98 @@
           "path": "financial_data"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "region",
+        "power_systems_type",
+        "lifetime",
+        "unit_size",
+        "capacity_limits",
+        "fuel",
+        "start_fuel_mmbtu_per_mw",
+        "cofire_level_limits",
+        "cofire_start_limits",
+        "available",
+        "ramp_limits",
+        "time_limits",
+        "outage_factor",
+        "min_generation_fraction",
+        "capital_costs",
+        "operation_costs",
+        "financial_data"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "capital_costs": {
+          "curve_type": "INPUT_OUTPUT",
+          "function_data": {
+            "constant_term": 0,
+            "function_type": "LINEAR",
+            "proportional_term": 0
+          }
+        },
+        "fuel": [
+          "OTHER"
+        ],
+        "lifetime": 100,
+        "min_generation_fraction": 0.0,
+        "operation_costs": {
+          "cost_type": "THERMAL",
+          "fixed": 0,
+          "shut_down": 0,
+          "start_up": 0,
+          "variable": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "OT",
+        "start_fuel_mmbtu_per_mw": 0.0,
+        "unit_size": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'supply_technologies', 'SupplyTechnology')",
+      "integers": [
+        "capital_costs.capital_cost.function_data.association_id",
+        "capital_costs.capital_cost.initial_input_association_id",
+        "capital_costs.capital_cost.input_at_zero_association_id",
+        "financial_data.capital_recovery_period",
+        "financial_data.technology_base_year",
+        "operation_costs.curtailment_cost.value_curve.function_data.association_id",
+        "operation_costs.curtailment_cost.value_curve.initial_input_association_id",
+        "operation_costs.curtailment_cost.value_curve.input_at_zero_association_id",
+        "operation_costs.variable_operation_cost.energy_input_cost.association_id",
+        "operation_costs.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_costs.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_costs.variable_operation_cost.value_curve.input_at_zero_association_id",
+        "region.*"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "financial_data",
+        "id",
+        "name",
+        "power_systems_type"
+      ],
       "row_sql": "INSERT INTO supply_technologies (id, name, prime_mover_type, region, power_systems_type, lifetime, unit_size, capacity_limits, fuel, start_fuel_mmbtu_per_mw, cofire_level_limits, cofire_start_limits, available, ramp_limits, time_limits, outage_factor, min_generation_fraction, capital_costs, operation_costs, financial_data) VALUES (?, ?, COALESCE(?, 'OT'), ?, ?, COALESCE(?, 100), COALESCE(?, 0.0), ?, COALESCE(?, '[\"OTHER\"]'), COALESCE(?, 0.0), ?, ?, COALESCE(?, 1), ?, ?, ?, COALESCE(?, 0.0), COALESCE(?, '{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}'), COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), ?)",
       "skip": [],
       "table": "supply_technologies"
@@ -3347,8 +5329,41 @@
           "path": "reactive_power_range_limits"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "remote_regulated_bus",
+        "available",
+        "admittance_units",
+        "Y_increase",
+        "number_engaged",
+        "number_of_steps",
+        "admittance_setting",
+        "control_mode",
+        "voltage_limits",
+        "reactive_power_range_limits"
+      ],
+      "constants": {},
+      "defaults": {
+        "admittance_units": "COMPONENT_MVAR",
+        "available": true,
+        "control_mode": "FIXED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'switched_admittance', 'SwitchedAdmittance')",
+      "integers": [
+        "number_engaged.*",
+        "number_of_steps.*"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "admittance_setting",
+        "available",
+        "bus",
+        "id",
+        "name"
+      ],
       "row_sql": "INSERT INTO switched_admittance (id, name, bus, remote_regulated_bus, available, admittance_units, Y_increase, number_engaged, number_of_steps, admittance_setting, control_mode, voltage_limits, reactive_power_range_limits) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'COMPONENT_MVAR'), ?, ?, ?, ?, COALESCE(?, 'FIXED'), ?, ?)",
       "skip": [
         "dynamic_injector"
@@ -3411,8 +5426,41 @@
           "path": "active_power_losses"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "bus",
+        "remote_regulated_bus",
+        "available",
+        "control_mode",
+        "reactive_power_setpoint",
+        "reactive_power_range_limits",
+        "rating",
+        "base_power",
+        "power_units",
+        "reactive_power_limits",
+        "active_power_losses"
+      ],
+      "constants": {},
+      "defaults": {
+        "active_power_losses": 0.0,
+        "available": true,
+        "control_mode": "UNDEFINED"
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'synchronous_condensers', 'SynchronousCondenser')",
+      "integers": [],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "power_units",
+        "rating",
+        "reactive_power_setpoint"
+      ],
       "row_sql": "INSERT INTO synchronous_condensers (id, name, bus, remote_regulated_bus, available, control_mode, reactive_power_setpoint, reactive_power_range_limits, rating, base_power, power_units, reactive_power_limits, active_power_losses) VALUES (?, ?, ?, ?, COALESCE(?, 1), COALESCE(?, 'UNDEFINED'), ?, ?, ?, ?, ?, ?, COALESCE(?, 0.0))",
       "skip": [
         "dynamic_injector"
@@ -3459,8 +5507,35 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "r",
+        "base_current",
+        "available",
+        "l",
+        "c",
+        "operational_flow_limit"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'tmodel_hvdc_lines', 'TModelHVDCLine')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "arc",
+        "available",
+        "base_current",
+        "c",
+        "id",
+        "l",
+        "name",
+        "r"
+      ],
       "row_sql": "INSERT INTO tmodel_hvdc_lines (id, name, arc_id, r, base_current, available, l, c, operational_flow_limit) VALUES (?, ?, ?, ?, ?, COALESCE(?, 1), ?, ?, ?)",
       "skip": [],
       "table": "tmodel_hvdc_lines"
@@ -3591,8 +5666,108 @@
           "path": "switching_times"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "fuel",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "commitment_mode",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "operation_cost",
+        "time_at_status",
+        "switching_times"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "commitment_mode": "COMMITTED",
+        "fuel": "OTHER",
+        "operation_cost": {
+          "cost_type": "THERMAL",
+          "fixed": 0,
+          "shut_down": 0,
+          "start_up": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "OT",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'ThermalMultiStart')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id",
+        "start_types"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "fuel",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "prime_mover_type",
+        "rating",
+        "reactive_power_setpoint",
+        "start_types",
+        "status"
+      ],
       "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
       "skip": [
         "dynamic_injector"
@@ -3687,8 +5862,104 @@
           "path": "switching_times"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "prime_mover_type",
+        "fuel",
+        "balancing_topology",
+        "remote_regulated_bus",
+        "rating",
+        "base_power",
+        "power_units",
+        "active_power_limits",
+        "reactive_power_limits",
+        "ramp_limits",
+        "time_limits",
+        "available",
+        "status",
+        "commitment_mode",
+        "active_power_setpoint",
+        "reactive_power_setpoint",
+        "operation_cost",
+        "time_at_status",
+        "switching_times"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true,
+        "commitment_mode": "COMMITTED",
+        "fuel": "OTHER",
+        "operation_cost": {
+          "cost_type": "THERMAL",
+          "fixed": 0,
+          "shut_down": 0,
+          "start_up": 0,
+          "variable_operation_cost": {
+            "power_units": "NATURAL_UNITS",
+            "value_curve": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            },
+            "variable_cost_type": "COST",
+            "vom_cost": {
+              "curve_type": "INPUT_OUTPUT",
+              "function_data": {
+                "constant_term": 0,
+                "function_type": "LINEAR",
+                "proportional_term": 0
+              }
+            }
+          }
+        },
+        "prime_mover_type": "OT",
+        "time_at_status": 600000.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'thermal_generators', 'ThermalStandard')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.export_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.export_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.export_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.import_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.import_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.import_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id",
+        "operation_cost.variable_operation_cost.energy_input_cost.association_id",
+        "operation_cost.variable_operation_cost.value_curve.function_data.association_id",
+        "operation_cost.variable_operation_cost.value_curve.initial_input_association_id",
+        "operation_cost.variable_operation_cost.value_curve.input_at_zero_association_id"
+      ],
+      "on_clear": {},
       "rank": 2,
+      "required": [
+        "active_power_limits",
+        "active_power_setpoint",
+        "available",
+        "base_power",
+        "bus",
+        "id",
+        "name",
+        "operation_cost",
+        "power_units",
+        "rating",
+        "reactive_power_setpoint",
+        "status"
+      ],
       "row_sql": "INSERT INTO thermal_generators (id, name, prime_mover_type, fuel, balancing_topology, remote_regulated_bus, rating, base_power, power_units, active_power_limits, reactive_power_limits, ramp_limits, time_limits, available, status, commitment_mode, active_power_setpoint, reactive_power_setpoint, operation_cost, time_at_status, switching_times) VALUES (?, ?, COALESCE(?, 'OT'), COALESCE(?, 'OTHER'), ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 1), ?, COALESCE(?, 'COMMITTED'), ?, ?, COALESCE(?, '{\"cost_type\":\"THERMAL\",\"fixed\":0,\"shut_down\":0,\"start_up\":0,\"variable_operation_cost\":{\"power_units\":\"NATURAL_UNITS\",\"value_curve\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}},\"variable_cost_type\":\"COST\",\"vom_cost\":{\"curve_type\":\"INPUT_OUTPUT\",\"function_data\":{\"constant_term\":0,\"function_type\":\"LINEAR\",\"proportional_term\":0}}}}'), COALESCE(?, 600000.0), ?)",
       "skip": [
         "dynamic_injector"
@@ -3768,15 +6039,58 @@
         },
         {
           "encode": "text",
+          "path": "admittance_units"
+        },
+        {
+          "encode": "text",
           "path": "shunt_location"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'three_winding_transformers', 'ThreeWindingTransformer')",
-      "rank": 3,
-      "row_sql": "INSERT INTO three_winding_transformers (id, name, primary_circuit, secondary_circuit, tertiary_circuit, star_bus, r_12, x_12, r_23, x_23, r_31, x_31, parameter_units, base_power_12, base_power_23, base_power_31, magnetizing_shunt, shunt_location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'COMPONENT_BASE'), ?, ?, ?, COALESCE(?, '{\"imag\":0,\"real\":0}'), COALESCE(?, 'PRIMARY'))",
-      "skip": [
-        "admittance_units"
+      "columns": [
+        "id",
+        "name",
+        "primary_circuit",
+        "secondary_circuit",
+        "tertiary_circuit",
+        "star_bus",
+        "r_12",
+        "x_12",
+        "r_23",
+        "x_23",
+        "r_31",
+        "x_31",
+        "parameter_units",
+        "base_power_12",
+        "base_power_23",
+        "base_power_31",
+        "magnetizing_shunt",
+        "admittance_units",
+        "shunt_location"
       ],
+      "constants": {},
+      "defaults": {
+        "admittance_units": "COMPONENT_BASE",
+        "magnetizing_shunt": {
+          "imag": 0,
+          "real": 0
+        },
+        "parameter_units": "COMPONENT_BASE",
+        "shunt_location": "PRIMARY"
+      },
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'three_winding_transformers', 'ThreeWindingTransformer')",
+      "integers": [],
+      "on_clear": {},
+      "rank": 3,
+      "required": [
+        "id",
+        "name",
+        "primary_circuit",
+        "secondary_circuit",
+        "star_bus",
+        "tertiary_circuit"
+      ],
+      "row_sql": "INSERT INTO three_winding_transformers (id, name, primary_circuit, secondary_circuit, tertiary_circuit, star_bus, r_12, x_12, r_23, x_23, r_31, x_31, parameter_units, base_power_12, base_power_23, base_power_31, magnetizing_shunt, admittance_units, shunt_location) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, 'COMPONENT_BASE'), ?, ?, ?, COALESCE(?, '{\"imag\":0,\"real\":0}'), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, 'PRIMARY'))",
+      "skip": [],
       "table": "three_winding_transformers"
     },
     "TradingHub": {
@@ -3791,8 +6105,20 @@
           "path": "name"
         }
       ],
+      "columns": [
+        "id",
+        "name"
+      ],
+      "constants": {},
+      "defaults": {},
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'trading_hubs', 'TradingHub')",
+      "integers": [],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "id",
+        "name"
+      ],
       "row_sql": "INSERT INTO trading_hubs (id, name) VALUES (?, ?)",
       "skip": [],
       "table": "trading_hubs"
@@ -3901,8 +6227,61 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "available",
+        "arc_id",
+        "tap",
+        "alpha",
+        "r",
+        "x",
+        "parameter_units",
+        "control_objective",
+        "regulated_bus",
+        "regulated_bus_orientation",
+        "number_of_tap_positions",
+        "rating",
+        "rating_b",
+        "rating_c",
+        "base_power",
+        "power_units",
+        "base_voltage_primary",
+        "base_voltage_secondary",
+        "tap_ratio_limits",
+        "phase_angle_limits",
+        "controlled_voltage_limits",
+        "controlled_reactive_power_flow_limits",
+        "controlled_active_power_flow_limits",
+        "operational_flow_limit"
+      ],
+      "constants": {},
+      "defaults": {
+        "alpha": 0.0,
+        "available": true,
+        "base_power": 100.0,
+        "control_objective": "UNDEFINED",
+        "number_of_tap_positions": 33,
+        "parameter_units": "COMPONENT_BASE",
+        "r": 0.0,
+        "regulated_bus_orientation": "UNDEFINED",
+        "tap": 1.0,
+        "x": 0.0
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transformer_circuits', 'TransformerCircuit')",
+      "integers": [],
+      "on_clear": {
+        "regulated_bus": {
+          "regulated_bus_orientation": "UNDEFINED"
+        }
+      },
       "rank": 2,
+      "required": [
+        "arc",
+        "available",
+        "id",
+        "power_units",
+        "rating"
+      ],
       "row_sql": "INSERT INTO transformer_circuits (id, available, arc_id, tap, alpha, r, x, parameter_units, control_objective, regulated_bus, regulated_bus_orientation, number_of_tap_positions, rating, rating_b, rating_c, base_power, power_units, base_voltage_primary, base_voltage_secondary, tap_ratio_limits, phase_angle_limits, controlled_voltage_limits, controlled_reactive_power_flow_limits, controlled_active_power_flow_limits, operational_flow_limit) VALUES (?, COALESCE(?, 1), ?, COALESCE(?, 1.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 0.0), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, 'UNDEFINED'), ?, COALESCE(?, 'UNDEFINED'), COALESCE(?, 33), ?, ?, ?, COALESCE(?, 100.0), ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       "skip": [],
       "table": "transformer_circuits"
@@ -3943,8 +6322,34 @@
           "path": "power_units"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "active_power_flow_limits",
+        "violation_penalty",
+        "direction_mapping",
+        "base_power",
+        "power_units"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'transmission_interfaces', 'TransmissionInterface')",
+      "integers": [
+        "direction_mapping.*"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "active_power_flow_limits",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units"
+      ],
       "row_sql": "INSERT INTO transmission_interfaces (id, name, available, active_power_flow_limits, violation_penalty, direction_mapping, base_power, power_units) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?)",
       "skip": [],
       "table": "transmission_interfaces"
@@ -4023,8 +6428,42 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "available",
+        "base_power",
+        "power_units",
+        "rating",
+        "rating_from",
+        "rating_to",
+        "reactive_power_limits_from",
+        "reactive_power_limits_to",
+        "operational_flow_limit"
+      ],
+      "constants": {
+        "converter_type": "GENERIC"
+      },
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalGenericHVDCLine')",
+      "integers": [],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "active_power_setpoint",
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "name",
+        "power_units",
+        "rating",
+        "reactive_power_limits_from",
+        "reactive_power_limits_to"
+      ],
       "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, ?, ?, ?, 'GENERIC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
@@ -4395,8 +6834,62 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "available",
+        "base_power",
+        "power_units",
+        "rating",
+        "rating_from",
+        "rating_to",
+        "reactive_power_limits_from",
+        "reactive_power_limits_to",
+        "operational_flow_limit"
+      ],
+      "constants": {
+        "converter_type": "LCC"
+      },
+      "defaults": {
+        "available": true,
+        "reactive_power_limits_from": {
+          "max": 0,
+          "min": 0
+        },
+        "reactive_power_limits_to": {
+          "max": 0,
+          "min": 0
+        }
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalLCCLine')",
+      "integers": [
+        "inverter_bridges",
+        "rectifier_bridges"
+      ],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "arc",
+        "available",
+        "base_power",
+        "id",
+        "inverter_base_voltage",
+        "inverter_bridges",
+        "inverter_extinction_angle_limits",
+        "inverter_rc",
+        "inverter_xc",
+        "name",
+        "power_units",
+        "r",
+        "rating",
+        "rectifier_base_voltage",
+        "rectifier_bridges",
+        "rectifier_delay_angle_limits",
+        "rectifier_rc",
+        "rectifier_xc",
+        "scheduled_dc_voltage"
+      ],
       "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'LCC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
@@ -4748,8 +7241,54 @@
           "path": "operational_flow_limit"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "arc_id",
+        "available",
+        "base_power",
+        "power_units",
+        "rating",
+        "rating_from",
+        "rating_to",
+        "reactive_power_limits_from",
+        "reactive_power_limits_to",
+        "operational_flow_limit"
+      ],
+      "constants": {
+        "converter_type": "VSC"
+      },
+      "defaults": {
+        "available": true,
+        "reactive_power_limits_from": {
+          "max": 0,
+          "min": 0
+        },
+        "reactive_power_limits_to": {
+          "max": 0,
+          "min": 0
+        }
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_terminal_hvdc_lines', 'TwoTerminalVSCLine')",
+      "integers": [
+        "remote_regulated_bus_from",
+        "remote_regulated_bus_to"
+      ],
+      "on_clear": {},
       "rank": 1,
+      "required": [
+        "ac_control_from",
+        "ac_control_to",
+        "arc",
+        "available",
+        "base_power",
+        "dc_control_from",
+        "dc_control_to",
+        "id",
+        "name",
+        "power_units",
+        "rating"
+      ],
       "row_sql": "INSERT INTO two_terminal_hvdc_lines (id, name, arc_id, available, base_power, power_units, rating, rating_from, rating_to, reactive_power_limits_from, reactive_power_limits_to, operational_flow_limit, converter_type) VALUES (?, ?, ?, COALESCE(?, 1), ?, ?, ?, ?, ?, COALESCE(?, '{\"max\":0,\"min\":0}'), COALESCE(?, '{\"max\":0,\"min\":0}'), ?, 'VSC')",
       "skip": [],
       "table": "two_terminal_hvdc_lines"
@@ -4775,15 +7314,41 @@
         },
         {
           "encode": "text",
+          "path": "admittance_units"
+        },
+        {
+          "encode": "text",
           "path": "shunt_location"
         }
       ],
-      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_winding_transformers', 'TwoWindingTransformer')",
-      "rank": 3,
-      "row_sql": "INSERT INTO two_winding_transformers (id, name, circuit, magnetizing_shunt, shunt_location) VALUES (?, ?, ?, COALESCE(?, '{\"imag\":0,\"real\":0}'), COALESCE(?, 'PRIMARY'))",
-      "skip": [
-        "admittance_units"
+      "columns": [
+        "id",
+        "name",
+        "circuit",
+        "magnetizing_shunt",
+        "admittance_units",
+        "shunt_location"
       ],
+      "constants": {},
+      "defaults": {
+        "admittance_units": "COMPONENT_BASE",
+        "magnetizing_shunt": {
+          "imag": 0,
+          "real": 0
+        },
+        "shunt_location": "PRIMARY"
+      },
+      "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'two_winding_transformers', 'TwoWindingTransformer')",
+      "integers": [],
+      "on_clear": {},
+      "rank": 3,
+      "required": [
+        "circuit",
+        "id",
+        "name"
+      ],
+      "row_sql": "INSERT INTO two_winding_transformers (id, name, circuit, magnetizing_shunt, admittance_units, shunt_location) VALUES (?, ?, ?, COALESCE(?, '{\"imag\":0,\"real\":0}'), COALESCE(?, 'COMPONENT_BASE'), COALESCE(?, 'PRIMARY'))",
+      "skip": [],
       "table": "two_winding_transformers"
     },
     "VirtualParticipant": {
@@ -4818,16 +7383,801 @@
           "path": "operation_cost"
         }
       ],
+      "columns": [
+        "id",
+        "name",
+        "available",
+        "settlement_point_id",
+        "max_supply",
+        "max_demand",
+        "operation_cost"
+      ],
+      "constants": {},
+      "defaults": {
+        "available": true
+      },
       "entity_sql": "INSERT INTO entities (id, entity_table, entity_type) VALUES (?, 'virtual_participants', 'VirtualParticipant')",
+      "integers": [
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.minimum_energy_offer.function_data.association_id",
+        "operation_cost.shut_down.function_data.association_id",
+        "operation_cost.start_up_association_id"
+      ],
+      "on_clear": {},
       "rank": 0,
+      "required": [
+        "available",
+        "id",
+        "max_demand",
+        "max_supply",
+        "name",
+        "operation_cost"
+      ],
       "row_sql": "INSERT INTO virtual_participants (id, name, available, settlement_point_id, max_supply, max_demand, operation_cost) VALUES (?, ?, COALESCE(?, 1), ?, ?, ?, ?)",
       "skip": [],
       "table": "virtual_participants"
     }
   },
+  "document_fields": [
+    "name",
+    "description",
+    "frequency",
+    "time_series_storage_file"
+  ],
+  "document_keys": [
+    "aggregation",
+    "base_system_file",
+    "combined_cycle_associations",
+    "components",
+    "data_source",
+    "description",
+    "ext",
+    "frequency",
+    "investment_schedule",
+    "name",
+    "plant_associations",
+    "requirements_associations",
+    "schema_version",
+    "service_associations",
+    "supplemental_attribute_associations",
+    "supplemental_attributes",
+    "time_series_associations",
+    "time_series_storage_file",
+    "trading_hub_associations",
+    "voltage_control_associations"
+  ],
+  "document_skeleton": {
+    "combined_cycle_associations": [],
+    "components": {},
+    "plant_associations": [],
+    "schema_version": "0.6.1",
+    "service_associations": [],
+    "supplemental_attribute_associations": [],
+    "supplemental_attributes": [],
+    "time_series_associations": [],
+    "time_series_storage_file": null
+  },
+  "json_references": [
+    {
+      "component": "CombinedCycleBlock",
+      "path": "duct_firing.*.unit_id"
+    },
+    {
+      "component": "DemandRequirement",
+      "path": "region.*"
+    },
+    {
+      "component": "EnergyReservoirStorage",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "FixedForcedOutage",
+      "path": "monitored_components.*"
+    },
+    {
+      "component": "GeometricDistributionForcedOutage",
+      "path": "monitored_components.*"
+    },
+    {
+      "component": "HybridPowerPlant",
+      "path": "bus"
+    },
+    {
+      "component": "HybridPowerPlant",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "HydroDispatch",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "HydroPowerPlant",
+      "path": "unit_group_map.*.*"
+    },
+    {
+      "component": "HydroPumpTurbine",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "HydroReservoir",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "HydroTurbine",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "InterruptiblePowerLoad",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "InterruptibleStandardLoad",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "LogicalGenerationUnit",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "PointToPointBid",
+      "path": "spread_bid.ancillary_service_offers.*"
+    },
+    {
+      "component": "RenewableDispatch",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "ShiftablePowerLoad",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "Source",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "StorageTechnology",
+      "path": "region.*"
+    },
+    {
+      "component": "SupplyTechnology",
+      "path": "region.*"
+    },
+    {
+      "component": "ThermalMultiStart",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "ThermalStandard",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "VirtualParticipant",
+      "path": "operation_cost.ancillary_service_offers.*"
+    },
+    {
+      "component": "VoltageDroopControl",
+      "path": "regulated_bus_id"
+    }
+  ],
+  "list_references": [
+    {
+      "component": "Area",
+      "field": "out_of_area_load_ids",
+      "target": "loads"
+    },
+    {
+      "component": "HydroReservoir",
+      "field": "downstream_turbines",
+      "target": "hydro_generators"
+    },
+    {
+      "component": "HydroReservoir",
+      "field": "upstream_reservoirs",
+      "target": "hydro_reservoirs"
+    },
+    {
+      "component": "HydroReservoir",
+      "field": "upstream_turbines",
+      "target": "hydro_generators"
+    },
+    {
+      "component": "TwoTerminalVSCLine",
+      "field": "remote_regulated_bus_from",
+      "target": "ac_buses"
+    },
+    {
+      "component": "TwoTerminalVSCLine",
+      "field": "remote_regulated_bus_to",
+      "target": "ac_buses"
+    }
+  ],
+  "name_references": [
+    {
+      "component": "ExistingDevices",
+      "names": "values",
+      "path": "existing_devices.*"
+    },
+    {
+      "component": "RetirementPotential",
+      "names": "keys",
+      "path": "build_year"
+    },
+    {
+      "component": "RetirementPotential",
+      "names": "values",
+      "path": "eligible_generators.*"
+    },
+    {
+      "component": "RetirementPotential",
+      "names": "keys",
+      "path": "planned_retirement_year"
+    },
+    {
+      "component": "RetrofitPotential",
+      "names": "values",
+      "path": "eligible_generators.*"
+    },
+    {
+      "component": "TransmissionInterface",
+      "names": "keys",
+      "path": "direction_mapping"
+    }
+  ],
+  "owned": [
+    {
+      "column": "primary_circuit",
+      "table": "three_winding_transformers"
+    },
+    {
+      "column": "secondary_circuit",
+      "table": "three_winding_transformers"
+    },
+    {
+      "column": "tertiary_circuit",
+      "table": "three_winding_transformers"
+    },
+    {
+      "column": "circuit",
+      "table": "two_winding_transformers"
+    }
+  ],
+  "references": [
+    {
+      "column": "area",
+      "required": false,
+      "table": "ac_buses",
+      "target": "planning_regions"
+    },
+    {
+      "column": "load_zone",
+      "required": false,
+      "table": "ac_buses",
+      "target": "balancing_topologies"
+    },
+    {
+      "column": "from_id",
+      "required": true,
+      "table": "arcs",
+      "target": "entities"
+    },
+    {
+      "column": "to_id",
+      "required": true,
+      "table": "arcs",
+      "target": "entities"
+    },
+    {
+      "column": "area",
+      "required": false,
+      "table": "dc_buses",
+      "target": "planning_regions"
+    },
+    {
+      "column": "load_zone",
+      "required": false,
+      "table": "dc_buses",
+      "target": "balancing_topologies"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "discrete_controlled_ac_branches",
+      "target": "arcs"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "facts_control_devices",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "facts_control_devices",
+      "target": "ac_buses"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "fixed_admittance",
+      "target": "ac_buses"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "generic_arc_impedances",
+      "target": "arcs"
+    },
+    {
+      "column": "balancing_topology",
+      "required": true,
+      "table": "hydro_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "hydro_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "interconnecting_converters",
+      "target": "ac_buses"
+    },
+    {
+      "column": "dc_bus",
+      "required": true,
+      "table": "interconnecting_converters",
+      "target": "dc_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "interconnecting_converters",
+      "target": "ac_buses"
+    },
+    {
+      "column": "balancing_topology",
+      "required": true,
+      "table": "loads",
+      "target": "ac_buses"
+    },
+    {
+      "column": "from_id",
+      "required": true,
+      "table": "point_to_point_bids",
+      "target": "entities"
+    },
+    {
+      "column": "to_id",
+      "required": true,
+      "table": "point_to_point_bids",
+      "target": "entities"
+    },
+    {
+      "column": "balancing_topology",
+      "required": true,
+      "table": "renewable_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "renewable_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "series_compensators",
+      "target": "arcs"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "sources",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "sources",
+      "target": "ac_buses"
+    },
+    {
+      "column": "balancing_topology",
+      "required": true,
+      "table": "storage_units",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "storage_units",
+      "target": "ac_buses"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "switched_admittance",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "switched_admittance",
+      "target": "ac_buses"
+    },
+    {
+      "column": "bus",
+      "required": true,
+      "table": "synchronous_condensers",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "synchronous_condensers",
+      "target": "ac_buses"
+    },
+    {
+      "column": "balancing_topology",
+      "required": true,
+      "table": "thermal_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "remote_regulated_bus",
+      "required": false,
+      "table": "thermal_generators",
+      "target": "ac_buses"
+    },
+    {
+      "column": "primary_circuit",
+      "required": true,
+      "table": "three_winding_transformers",
+      "target": "transformer_circuits"
+    },
+    {
+      "column": "secondary_circuit",
+      "required": true,
+      "table": "three_winding_transformers",
+      "target": "transformer_circuits"
+    },
+    {
+      "column": "star_bus",
+      "required": true,
+      "table": "three_winding_transformers",
+      "target": "ac_buses"
+    },
+    {
+      "column": "tertiary_circuit",
+      "required": true,
+      "table": "three_winding_transformers",
+      "target": "transformer_circuits"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "tmodel_hvdc_lines",
+      "target": "arcs"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "transformer_circuits",
+      "target": "arcs"
+    },
+    {
+      "column": "regulated_bus",
+      "required": false,
+      "table": "transformer_circuits",
+      "target": "ac_buses"
+    },
+    {
+      "column": "arc_id",
+      "required": false,
+      "table": "transmission_interchanges",
+      "target": "arcs"
+    },
+    {
+      "column": "from_area",
+      "required": true,
+      "table": "transmission_interchanges",
+      "target": "planning_regions"
+    },
+    {
+      "column": "to_area",
+      "required": true,
+      "table": "transmission_interchanges",
+      "target": "planning_regions"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "transmission_lines",
+      "target": "arcs"
+    },
+    {
+      "column": "end_node",
+      "required": false,
+      "table": "transport_technologies",
+      "target": "entities"
+    },
+    {
+      "column": "end_region",
+      "required": false,
+      "table": "transport_technologies",
+      "target": "entities"
+    },
+    {
+      "column": "start_node",
+      "required": false,
+      "table": "transport_technologies",
+      "target": "entities"
+    },
+    {
+      "column": "start_region",
+      "required": false,
+      "table": "transport_technologies",
+      "target": "entities"
+    },
+    {
+      "column": "arc_id",
+      "required": true,
+      "table": "two_terminal_hvdc_lines",
+      "target": "arcs"
+    },
+    {
+      "column": "circuit",
+      "required": true,
+      "table": "two_winding_transformers",
+      "target": "transformer_circuits"
+    },
+    {
+      "column": "settlement_point_id",
+      "required": false,
+      "table": "virtual_participants",
+      "target": "entities"
+    }
+  ],
+  "schema_application_id": 1397161985,
   "schema_user_version": 601,
+  "settings": {
+    "bindings": [
+      {
+        "encode": "text",
+        "path": "name"
+      },
+      {
+        "encode": "text",
+        "path": "description"
+      },
+      {
+        "encode": "real",
+        "path": "frequency"
+      },
+      {
+        "encode": "text",
+        "path": "time_series_storage_file"
+      }
+    ],
+    "row_sql": "INSERT INTO system_settings (id, name, description, frequency, time_series_storage_file) VALUES (1, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING"
+  },
+  "shared": [
+    "arcs",
+    "plants",
+    "supplemental_attributes"
+  ],
   "supplemental_attributes": {
     "attribute_sql": "INSERT INTO supplemental_attributes (id, TYPE, value) VALUES (?, ?, ?)",
+    "fields": {
+      "CombinedCycleBlock": [
+        "configuration",
+        "duct_firing",
+        "heat_recovery_to_steam_factor",
+        "hrsg_heat_loss",
+        "id",
+        "name"
+      ],
+      "CombinedCycleFractional": [
+        "configuration",
+        "id",
+        "name"
+      ],
+      "DataSource": [
+        "confidence",
+        "dataset",
+        "extra",
+        "fields",
+        "id",
+        "license",
+        "organization",
+        "published_at",
+        "recorded_by",
+        "retrieved_at",
+        "url",
+        "version"
+      ],
+      "EmissionsData": [
+        "available",
+        "basis",
+        "emission_rate",
+        "energy_unit",
+        "gwp",
+        "id",
+        "mass_unit",
+        "name",
+        "pollutant",
+        "start_up_adder"
+      ],
+      "ExistingDevices": [
+        "existing_devices",
+        "id"
+      ],
+      "FixedForcedOutage": [
+        "id",
+        "identifier",
+        "monitored_components",
+        "outage_status"
+      ],
+      "GeographicInfo": [
+        "geo_json",
+        "id"
+      ],
+      "GeometricDistributionForcedOutage": [
+        "id",
+        "identifier",
+        "mean_time_to_recovery",
+        "monitored_components",
+        "outage_transition_probability"
+      ],
+      "HybridPowerPlant": [
+        "bus",
+        "id",
+        "input_active_power_limits",
+        "interconnection_efficiency",
+        "interconnection_rating",
+        "name",
+        "operation_cost",
+        "output_active_power_limits",
+        "reactive_power_limits"
+      ],
+      "HydroPowerPlant": [
+        "id",
+        "name",
+        "unit_group_map"
+      ],
+      "ImpedanceCorrectionData": [
+        "id",
+        "phase_angle_correction_curve",
+        "table_number",
+        "tap_ratio_correction_curve",
+        "transformer_control_mode",
+        "transformer_winding"
+      ],
+      "PlannedOutage": [
+        "id",
+        "identifier",
+        "outage_schedule"
+      ],
+      "ReactivePowerSharing": [
+        "id",
+        "name"
+      ],
+      "RenewablePowerPlant": [
+        "id",
+        "name"
+      ],
+      "RetirementPotential": [
+        "build_year",
+        "eligible_generators",
+        "id",
+        "planned_retirement_year",
+        "retirement_cost"
+      ],
+      "RetrofitPotential": [
+        "eligible_generators",
+        "id",
+        "retrofit_cost",
+        "retrofit_fraction"
+      ],
+      "Substation": [
+        "grounding_resistance",
+        "id",
+        "name",
+        "number"
+      ],
+      "ThermalPowerPlant": [
+        "id",
+        "name"
+      ],
+      "VoltageDroopControl": [
+        "available",
+        "deadband_reactive_power",
+        "deadband_voltage_limits",
+        "id",
+        "name",
+        "reactive_power_limits",
+        "regulated_bus_id",
+        "voltage_limits",
+        "voltage_units"
+      ]
+    },
+    "integers": {
+      "CombinedCycleBlock": [
+        "duct_firing.*.energy_input_curve.energy_input_cost.association_id",
+        "duct_firing.*.energy_input_curve.value_curve.function_data.association_id",
+        "duct_firing.*.energy_input_curve.value_curve.initial_input_association_id",
+        "duct_firing.*.energy_input_curve.value_curve.input_at_zero_association_id",
+        "duct_firing.*.unit_id"
+      ],
+      "CombinedCycleFractional": [],
+      "DataSource": [],
+      "EmissionsData": [
+        "emission_rate.function_data.association_id",
+        "emission_rate.initial_input_association_id",
+        "emission_rate.input_at_zero_association_id"
+      ],
+      "ExistingDevices": [],
+      "FixedForcedOutage": [
+        "monitored_components.*"
+      ],
+      "GeographicInfo": [],
+      "GeometricDistributionForcedOutage": [
+        "monitored_components.*"
+      ],
+      "HybridPowerPlant": [
+        "bus",
+        "operation_cost.ancillary_service_offers.*",
+        "operation_cost.curve_multistep",
+        "operation_cost.curve_style",
+        "operation_cost.decremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.decremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.decremental_offer_curves.value_curve.input_at_zero_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.function_data.association_id",
+        "operation_cost.incremental_offer_curves.value_curve.initial_input_association_id",
+        "operation_cost.incremental_offer_curves.value_curve.input_at_zero_association_id"
+      ],
+      "HydroPowerPlant": [
+        "unit_group_map.*.*"
+      ],
+      "ImpedanceCorrectionData": [
+        "table_number"
+      ],
+      "PlannedOutage": [],
+      "ReactivePowerSharing": [],
+      "RenewablePowerPlant": [],
+      "RetirementPotential": [
+        "build_year.*",
+        "planned_retirement_year.*",
+        "retirement_cost.function_data.association_id",
+        "retirement_cost.initial_input_association_id",
+        "retirement_cost.input_at_zero_association_id"
+      ],
+      "RetrofitPotential": [
+        "retrofit_cost.function_data.association_id",
+        "retrofit_cost.initial_input_association_id",
+        "retrofit_cost.input_at_zero_association_id"
+      ],
+      "Substation": [
+        "number"
+      ],
+      "ThermalPowerPlant": [],
+      "VoltageDroopControl": [
+        "regulated_bus_id"
+      ]
+    },
     "plant_sql": "INSERT INTO plants (id, name, TYPE, value) VALUES (?, ?, ?, ?)",
     "plant_types": [
       "CombinedCycleBlock",
@@ -4836,7 +8186,102 @@
       "HydroPowerPlant",
       "RenewablePowerPlant",
       "ThermalPowerPlant"
-    ]
+    ],
+    "required": {
+      "CombinedCycleBlock": [
+        "configuration",
+        "id",
+        "name"
+      ],
+      "CombinedCycleFractional": [
+        "configuration",
+        "id",
+        "name"
+      ],
+      "DataSource": [
+        "fields",
+        "id",
+        "retrieved_at"
+      ],
+      "EmissionsData": [
+        "basis",
+        "emission_rate",
+        "energy_unit",
+        "id",
+        "name",
+        "pollutant"
+      ],
+      "ExistingDevices": [
+        "id"
+      ],
+      "FixedForcedOutage": [
+        "id",
+        "outage_status"
+      ],
+      "GeographicInfo": [
+        "geo_json",
+        "id"
+      ],
+      "GeometricDistributionForcedOutage": [
+        "id"
+      ],
+      "HybridPowerPlant": [
+        "bus",
+        "id",
+        "name"
+      ],
+      "HydroPowerPlant": [
+        "id",
+        "name"
+      ],
+      "ImpedanceCorrectionData": [
+        "id",
+        "table_number",
+        "transformer_control_mode",
+        "transformer_winding"
+      ],
+      "PlannedOutage": [
+        "id",
+        "outage_schedule"
+      ],
+      "ReactivePowerSharing": [
+        "id",
+        "name"
+      ],
+      "RenewablePowerPlant": [
+        "id",
+        "name"
+      ],
+      "RetirementPotential": [
+        "eligible_generators",
+        "id",
+        "retirement_cost"
+      ],
+      "RetrofitPotential": [
+        "eligible_generators",
+        "id",
+        "retrofit_cost"
+      ],
+      "Substation": [
+        "grounding_resistance",
+        "id",
+        "name",
+        "number"
+      ],
+      "ThermalPowerPlant": [
+        "id",
+        "name"
+      ],
+      "VoltageDroopControl": [
+        "deadband_reactive_power",
+        "deadband_voltage_limits",
+        "id",
+        "name",
+        "reactive_power_limits",
+        "regulated_bus_id",
+        "voltage_limits"
+      ]
+    }
   },
   "time_series": {
     "bindings": [
@@ -4953,6 +8398,41 @@
         "path": "features"
       }
     ],
+    "columns": [
+      "id",
+      "owner_id",
+      "owner_type",
+      "owner_category",
+      "time_series_type",
+      "name",
+      "initial_timestamp",
+      "resolution",
+      "length",
+      "horizon",
+      "interval",
+      "count",
+      "scenario_count",
+      "units",
+      "quantity_kind",
+      "unit_system",
+      "per_unit_of",
+      "time_reference",
+      "interval_alignment",
+      "component_field",
+      "percentiles_json",
+      "element_type",
+      "element_shape",
+      "array_shape",
+      "application_data",
+      "uri",
+      "data_hash",
+      "features_hash"
+    ],
+    "defaults": {
+      "element_shape": [],
+      "element_type": "f64",
+      "interval_alignment": "PERIOD_ENDING"
+    },
     "export_views": {
       "time_series_export_series": "SELECT {store_id} AS store_id, partition_name, array_id, id, owner_id, name, time_reference FROM \"{prefix}all_series\"",
       "time_series_export_values": "SELECT {store_id} AS store_id, partition_name, array_id, timestamp, issue_time, percentile, scenario, value FROM \"{prefix}all_values\""
@@ -4960,6 +8440,14 @@
     "exported_stores_sql": "SELECT id, values_prefix FROM time_series_stores WHERE values_prefix IS NOT NULL ORDER BY id",
     "feature_sql": "INSERT INTO feature_sets (features_hash, key, value_kind, value_int, value_float, value_bool, value_str) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (features_hash, key) DO NOTHING",
     "id_offset_sql": "SELECT max(coalesce((SELECT seq FROM sqlite_sequence WHERE name = 'time_series_associations'), 0), coalesce((SELECT max(id) FROM time_series_associations), 0))",
+    "integers": [
+      "array_shape.*",
+      "element_shape.*"
+    ],
+    "named_ids_sql": "SELECT CAST(association_id AS INTEGER) FROM dangling_time_series_references",
+    "read_columns": {
+      "unit_system": "upper(unit_system)"
+    },
     "references": [
       "owner_id"
     ],
@@ -4980,6 +8468,7 @@
   },
   "unsupported_sections": {
     "aggregation": "no column for a portfolio's aggregation type",
+    "data_source": "no column for a portfolio's data source",
     "ext": "no table in schema.sql",
     "investment_schedule": "no table in schema.sql",
     "requirements_associations": "no table in schema.sql",

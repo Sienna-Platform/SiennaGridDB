@@ -21,12 +21,17 @@ def main():
     parser.add_argument("--expected-report", required=True)
     args = parser.parse_args()
     ok = True
-    actual = json.loads(dump(args.db))
-    expected = load_json(args.expected_dump)
-    for table in sorted(set(actual) | set(expected)):
-        if actual.get(table) != expected.get(table):
-            sys.stderr.write(f"dump mismatch in table {table}\n")
-            ok = False
+    actual = dump(args.db)
+    with open(args.expected_dump, encoding="utf-8") as handle:
+        expected = handle.read()
+    # The text, not the parsed values: 0.0 and -0.0, or 1 and 1.0, are equal numbers.
+    if actual != expected:
+        ok = False
+        left, right = json.loads(actual), json.loads(expected)
+        for table in sorted(set(left) | set(right)):
+            if json.dumps(left.get(table)) != json.dumps(right.get(table)):
+                sys.stderr.write(f"dump mismatch in table {table}\n")
+        sys.stderr.write("dump text mismatch\n")
     report = load_json(args.report)
     expected_report = load_json(args.expected_report)
     for key in ("inserted", "skipped_fields", "unsupported"):

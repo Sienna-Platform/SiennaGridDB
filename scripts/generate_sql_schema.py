@@ -785,15 +785,21 @@ def identifiers_sql(identifiers):
     )
 
 
+def supplemental_schemas(schemas_path, config):
+    """{type: (schema, file)} of the supplemental attributes and plants."""
+    found = {}
+    for rel_dir in config["supplemental_attribute_dirs"]:
+        for file_name in sorted(os.listdir(os.path.join(schemas_path, rel_dir))):
+            if file_name.endswith(".json"):
+                rel_file = f"{rel_dir}/{file_name}"
+                found[file_name[: -len(".json")]] = (schema_doc(schemas_path, rel_file), rel_file)
+    return found
+
+
 def vocabulary(config, component_names, schemas_path):
     """The lookup rows: every entity type with its topology flags, and each enum table."""
     flags = config["entity_type_flags"]
-    entity_types = set(component_names)
-    for rel_dir in config["supplemental_attribute_dirs"]:
-        directory = os.path.join(schemas_path, rel_dir)
-        for file_name in os.listdir(directory):
-            if file_name.endswith(".json"):
-                entity_types.add(file_name[: -len(".json")])
+    entity_types = set(component_names) | set(supplemental_schemas(schemas_path, config))
     vocab = {
         "entity_types": [
             {

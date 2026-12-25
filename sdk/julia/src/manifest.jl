@@ -29,6 +29,10 @@ struct ComponentPlan
     entity_bindings::Vector{Binding}
     attributes::Vector{AttributePlan}
     known_fields::Set{String}
+    """
+    The keys of each field that is split over columns, such as Y.
+    """
+    parts::Dict{String, Set{String}}
 end
 
 struct AssociationPlan
@@ -46,6 +50,7 @@ struct TimeSeriesPlan
     feature_sql::String
     unsupported_types::Dict{String, String}
     id_offset_sql::String
+    named_ids_sql::String
     store_sql::String
     store_rows_sql::String
     values_prefix_sql::String
@@ -57,6 +62,10 @@ end
 
 struct Manifest
     schema_user_version::Int
+    schema_application_id::Int
+    document_fields::Vector{String}
+    settings_sql::String
+    settings_bindings::Vector{Binding}
     vocabulary::Dict{String, Any}
     components::Dict{String, ComponentPlan}
     attribute_sql::String
@@ -66,6 +75,8 @@ struct Manifest
     associations::Vector{AssociationPlan}
     time_series::TimeSeriesPlan
     unsupported_sections::Dict{String, String}
+    document_keys::Set{String}
+    release::String
 end
 
 function parse_bindings(raw)
@@ -93,13 +104,16 @@ function parse_component(type_name::String, raw::AbstractDict)
     bindings = parse_bindings(raw["bindings"])
     attributes = AttributePlan[parse_attribute(a) for a in raw["attributes"]]
     known = Set{String}()
+    parts = Dict{String, Set{String}}()
     for b in bindings
         push!(known, first(b.segments))
+        if length(b.segments) > 1
+            push!(get!(Set{String}, parts, first(b.segments)), b.segments[2])
+        end
     end
     for a in attributes
         push!(known, a.field)
     end
-    union!(known, String.(raw["skip"]))
     return ComponentPlan(
         type_name,
         raw["rank"],
@@ -109,6 +123,7 @@ function parse_component(type_name::String, raw::AbstractDict)
         bindings[1:1],
         attributes,
         known,
+        parts,
     )
 end
 
@@ -134,6 +149,7 @@ function parse_manifest(raw::AbstractDict)
         ts["feature_sql"],
         Dict{String, String}(ts["unsupported_types"]),
         ts["id_offset_sql"],
+        ts["named_ids_sql"],
         ts["store_sql"],
         ts["store_rows_sql"],
         ts["values_prefix_sql"],
@@ -144,6 +160,10 @@ function parse_manifest(raw::AbstractDict)
     )
     return Manifest(
         raw["schema_user_version"],
+        raw["schema_application_id"],
+        String.(raw["document_fields"]),
+        raw["settings"]["row_sql"],
+        parse_bindings(raw["settings"]["bindings"]),
         raw["vocabulary"],
         components,
         raw["attribute_sql"],
@@ -153,6 +173,8 @@ function parse_manifest(raw::AbstractDict)
         associations,
         time_series,
         Dict{String, String}(raw["unsupported_sections"]),
+        Set{String}(raw["document_keys"]),
+        raw["document_skeleton"]["schema_version"],
     )
 end
 

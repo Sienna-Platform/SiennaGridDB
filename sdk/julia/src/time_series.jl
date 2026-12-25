@@ -2,7 +2,7 @@ feature_row(hash, key, v::Bool) = Any[hash, key, "bool", missing, missing, Int(v
 feature_row(hash, key, v::Integer) =
     Any[hash, key, "int", Int64(v), missing, missing, missing]
 function feature_row(hash, key, v::AbstractFloat)
-    return Any[hash, key, "float", missing, Float64(v), missing, missing]
+    return Any[hash, key, "float", missing, unsigned_zero(Float64(v)), missing, missing]
 end
 function feature_row(hash, key, v::AbstractString)
     return Any[hash, key, "str", missing, missing, missing, String(v)]

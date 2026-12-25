@@ -23,17 +23,25 @@ export interface ComponentPlan {
   entityBindings: Binding[];
   attributes: AttributePlan[];
   knownFields: Set<string>;
+  /** The keys of each field that is split over columns, such as Y. */
+  parts: Map<string, Set<string>>;
 }
 export interface AssociationPlan { section: string; row_sql: string; bindings: Binding[]; references: string[] }
 export interface TimeSeriesPlan extends AssociationPlan {
   feature_sql: string;
   unsupported_types: Record<string, string>;
   id_offset_sql: string;
+  named_ids_sql: string;
   store_sql: string;
   store_rows_sql: string;
 }
 export interface Manifest {
   schema_user_version: number;
+  schema_application_id: number;
+  document_fields: string[];
+  document_keys: string[];
+  document_skeleton: { schema_version: string };
+  settings: { row_sql: string; bindings: Binding[] };
   vocabulary: {
     entity_types: { name: string; is_topology: boolean; is_dc: boolean }[];
     [table: string]: unknown;
@@ -60,9 +68,14 @@ export function loadManifest(): Manifest {
     const knownFields = new Set<string>([
       ...entry.bindings.map((b: Binding) => b.path.split(".")[0]),
       ...entry.attributes.map((a: AttributePlan) => a.field),
-      ...entry.skip,
     ]);
+    const parts = new Map<string, Set<string>>();
+    for (const b of entry.bindings as Binding[]) {
+      const [field, part] = b.path.split(".");
+      if (part !== undefined) parts.set(field, (parts.get(field) ?? new Set<string>()).add(part));
+    }
     components[typeName] = {
+      parts,
       ...entry,
       typeName,
       entityBindings: entry.bindings.slice(0, 1),

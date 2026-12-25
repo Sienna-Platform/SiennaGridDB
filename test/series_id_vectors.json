@@ -1,0 +1,107 @@
+{
+  "description": "Insert `first`, then `second`. `first` names the series id 2, which no series has. No series of `second` gets this id: all move together by the smallest step past the stored ids that avoids it. `series_ids` are the ids of the stored series. `references` gives the id that each attribute names after both inserts.",
+  "first": {
+    "components": {
+      "ACBus": [
+        {
+          "id": 1,
+          "name": "first",
+          "number": 1,
+          "bustype": "PV",
+          "base_voltage": 230.0,
+          "available": true,
+          "voltage_limits": {
+            "min": 0.9,
+            "max": 1.1
+          }
+        }
+      ]
+    },
+    "supplemental_attributes": [
+      {
+        "id": 2,
+        "geo_json": {
+          "association_id": 2
+        }
+      }
+    ],
+    "supplemental_attribute_associations": [
+      {
+        "attribute_id": 2,
+        "attribute_type": "GeographicInfo",
+        "component_id": 1,
+        "component_type": "ACBus"
+      }
+    ]
+  },
+  "second": {
+    "components": {
+      "ACBus": [
+        {
+          "id": 10,
+          "name": "second",
+          "number": 2,
+          "bustype": "PV",
+          "base_voltage": 230.0,
+          "available": true,
+          "voltage_limits": {
+            "min": 0.9,
+            "max": 1.1
+          }
+        }
+      ]
+    },
+    "supplemental_attributes": [
+      {
+        "id": 11,
+        "geo_json": {
+          "association_id": 1
+        }
+      }
+    ],
+    "supplemental_attribute_associations": [
+      {
+        "attribute_id": 11,
+        "attribute_type": "GeographicInfo",
+        "component_id": 10,
+        "component_type": "ACBus"
+      }
+    ],
+    "time_series_associations": [
+      {
+        "association_id": 1,
+        "owner_id": 10,
+        "owner_type": "ACBus",
+        "owner_category": "Component",
+        "time_series_type": "SingleTimeSeries",
+        "name": "a",
+        "initial_timestamp": "2026-01-01T00:00:00",
+        "resolution": "PT1H",
+        "length": 3,
+        "uri": "u",
+        "features": {}
+      },
+      {
+        "association_id": 2,
+        "owner_id": 10,
+        "owner_type": "ACBus",
+        "owner_category": "Component",
+        "time_series_type": "SingleTimeSeries",
+        "name": "b",
+        "initial_timestamp": "2026-01-01T00:00:00",
+        "resolution": "PT1H",
+        "length": 3,
+        "uri": "u",
+        "features": {}
+      }
+    ]
+  },
+  "series_ids": [
+    3,
+    4
+  ],
+  "references": {
+    "2": 2,
+    "11": 3
+  }
+}
