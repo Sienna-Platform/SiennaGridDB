@@ -43,7 +43,8 @@ const ENCODERS: Record<Encoding, (v: unknown) => SqlValue> = {
   real: (v) => {
     if (typeof v !== "number") throw new EncodeError(`expected a number, got ${JSON.stringify(v)}`);
     if (!Number.isFinite(v)) throw new EncodeError(`expected a finite number, got ${v}`);
-    return v;
+    // Adding 0 turns -0.0 into 0.0: SQLite versions disagree on whether they keep the sign.
+    return v + 0;
   },
   text: (v) => {
     if (typeof v !== "string") throw new EncodeError(`expected a string, got ${JSON.stringify(v)}`);

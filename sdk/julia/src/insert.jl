@@ -19,6 +19,10 @@ function require_schema_version(db::SQLite.DB)
             InsertError("database has user_version $found; this package writes $expected"),
         )
     end
+    mismatch = application_id_mismatch(db)
+    if !isempty(mismatch)
+        throw(InsertError(mismatch))
+    end
     return nothing
 end
 
@@ -113,6 +117,27 @@ function skip_field!(report::InsertReport, strict::Bool, type_name, field, what)
     return nothing
 end
 
+# Reports each value of `obj` that no column takes.
+function skip_unknown!(report, strict, type_name, obj, known, what; prefix="")
+    unknown = String[k for (k, v) in obj if !(k in known || isnothing(v))]
+    for key in sort!(unknown)
+        skip_field!(report, strict, type_name, prefix * key, what)
+    end
+    return nothing
+end
+
+function skip_parts!(report, strict, plan, field, value::AbstractDict, what)
+    known = plan.parts[field]
+    prefix = "$field."
+    skip_unknown!(report, strict, plan.type_name, value, known, what; prefix=prefix)
+    return nothing
+end
+# A split field that is not an object has no column.
+function skip_parts!(report, strict, plan, field, _, what)
+    skip_field!(report, strict, plan.type_name, field, what)
+    return nothing
+end
+
 function mark_unsupported!(report::InsertReport, strict::Bool, key, n::Int, reason)
     if strict
         throw(InsertError("$key ($n rows): $reason"))
@@ -173,15 +198,35 @@ function write_attribute!(cache, report, strict, plan, attr::AttributePlan, obj,
     return nothing
 end
 
+field_names(bindings::Vector{Binding}) = Set(first(b.segments) for b in bindings)
+
+# The first document stored in a database writes system_settings; a later one changes
+# nothing and reports the document fields that it holds.
+function write_settings!(cache, doc::AbstractDict, report, strict::Bool)
+    m = manifest()
+    what = "system_settings"
+    run_sql(cache, m.settings_sql, bound_params(m.settings_bindings, doc, what), what)
+    written = scalar(cache.db, "SELECT changes()")
+    dropped = count(f -> !(get(doc, f, nothing) in (nothing, "")), m.document_fields)
+    if iszero(written) && dropped > 0
+        reason = "the database keeps the document fields of its first document"
+        mark_unsupported!(report, strict, "document_fields", dropped, reason)
+    end
+    return nothing
+end
+
 function write_row!(cache, plan::ComponentPlan, obj::AbstractDict, report, strict::Bool)
     what = describe(plan.type_name, obj)
     run_sql(cache, plan.row_sql, bound_params(plan.bindings, obj, what), what)
     for attr in plan.attributes
         write_attribute!(cache, report, strict, plan, attr, obj, what)
     end
-    unknown = String[k for k in keys(obj) if !(k in plan.known_fields || isnothing(obj[k]))]
-    for key in sort!(unknown)
-        skip_field!(report, strict, plan.type_name, key, what)
+    skip_unknown!(report, strict, plan.type_name, obj, plan.known_fields, what)
+    for field in sort!(collect(keys(plan.parts)))
+        value = get(obj, field, nothing)
+        if !isnothing(value)
+            skip_parts!(report, strict, plan, field, value, what)
+        end
     end
     add_inserted!(report, plan.type_name)
     return nothing
@@ -425,12 +470,19 @@ function insert_document_rows!(
         end
     end
     sort!(plans; by=p -> (p[1].rank, p[1].type_name))
+    skip_unknown!(report, strict, "document", doc, m.document_keys, "the document")
+    version = get(doc, "schema_version", nothing)
+    if !isnothing(version) && version != m.release
+        reason = "the document is not of schema release $(m.release)"
+        mark_unsupported!(report, strict, "schema_version", 1, reason)
+    end
     for section in sort!(collect(keys(m.unsupported_sections)))
         n = section_size(get(doc, section, nothing))
         if n > 0
             mark_unsupported!(report, strict, section, n, m.unsupported_sections[section])
         end
     end
+    write_settings!(cache, doc, report, strict)
     attr_types = attribute_types(doc)
     attrs = section_rows(doc, "supplemental_attributes")
     for attr in attrs
@@ -492,6 +544,7 @@ function insert_document_rows!(
         add_inserted!(report, table)
     end
     for section in m.associations
+        known = field_names(section.bindings)
         for row in section_rows(doc, section.section)
             # A row naming a component that has no table is not written either.
             if names_unsupported(row, section.references, unsupported_ids)
@@ -500,6 +553,7 @@ function insert_document_rows!(
             end
             what = "$(section.section) row $(JSON.json(row))"
             run_sql(cache, section.row_sql, bound_params(section.bindings, row, what), what)
+            skip_unknown!(report, strict, section.section, row, known, what)
             add_inserted!(report, section.section)
         end
     end
@@ -508,6 +562,11 @@ function insert_document_rows!(
         DBInterface.execute(db, ts.store_sql, (offset, something(time_series, missing)))
         store_id = Int(SQLite.last_insert_rowid(db))
         insert_associations!(cache, ts, series, report)
+        known = field_names(ts.bindings)
+        for row in series
+            what = "time series association id=$(get(row, "association_id", nothing))"
+            skip_unknown!(report, strict, ts.section, row, known, what)
+        end
         ids = JSON.json([r["association_id"] for r in series])
         DBInterface.execute(db, ts.store_rows_sql, (store_id, ids))
         if store_series

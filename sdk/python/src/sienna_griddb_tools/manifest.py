@@ -17,6 +17,13 @@ def load_manifest():
         plan["known_fields"] = (
             {b["path"].split(".")[0] for b in plan["bindings"]}
             | {a["field"] for a in plan["attributes"]}
-            | set(plan["skip"])
         )
+        # The keys of each field that is split over columns, such as Y.
+        parts = {}
+        for field, _, part in (b["path"].partition(".") for b in plan["bindings"]):
+            if part:
+                parts.setdefault(field, set()).add(part)
+        plan["parts"] = parts
+    for plan in [*manifest["associations"], manifest["time_series"]]:
+        plan["known_fields"] = {b["path"] for b in plan["bindings"]}
     return manifest

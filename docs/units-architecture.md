@@ -212,6 +212,9 @@ One discriminator column, `parameter_units`, on six tables — `transmission_lin
 `facts_control_devices`. The two shunt tables are not among them:
 `fixed_admittance` and `switched_admittance` carry `admittance_units`, whose arms are
 `NATURAL_UNITS` and `COMPONENT_MVAR`, because a shunt has no MVA rating to per-unitize against.
+`two_winding_transformers` and `three_winding_transformers` also carry `admittance_units`, for
+`magnetizing_shunt`. It has a third arm, `COMPONENT_BASE` (pu on the circuit's bases; the primary
+circuit for three windings), which is the default.
 (Time series carry the same two-valued choice as `time_series_associations.unit_system`, in
 infrastore's lowercase spelling — see §6):
 
@@ -313,8 +316,8 @@ Together these give one invariant, checked by `test_pu_conventions_have_resolvab
 it names resolves *structurally* — the named column exists, or every FK hop's table/column/FK
 exists. That is a schema-shape guarantee, not a data guarantee: it says the base is reachable, not
 that any given row's base is populated — see the second Accepted limitation above. Not every pu
-column carries a `parameter_units` discriminator, though — the `magnetizing_shunt` halves on both
-transformer tables are pu-only, with no `NATURAL_UNITS` sibling row.
+column has a `NATURAL_UNITS` sibling row, though — `r` and `x` on `discrete_controlled_ac_branches`
+are pu-only.
 
 `attributes` rows carry no base references: an attribute's owner is polymorphic (`entity_id`
 → `entities`), so no single static path applies regardless of which table is on the other end. A pu
@@ -329,8 +332,8 @@ attribute resolves against its owning entity's row, and keeps its inline `unit`/
   `Resistance` column mistakenly registered as `Voltage`, still `unit='pu'`) — upstream x-unit
   annotations carry units, not quantity kinds, so there's nothing on the other side to contradict.
   `test_pu_conventions_have_resolvable_basis` only exercises columns with a `COMPONENT_BASE` +
-  `NATURAL_UNITS` sibling pair; pu-only columns with no such sibling arm (the
-  `magnetizing_shunt` rows above) are not covered by any dimensional check.
+  `NATURAL_UNITS` sibling pair; pu-only columns with no such sibling arm (for
+  example `discrete_controlled_ac_branches.r`) are not covered by any dimensional check.
 
 ## 6. The infrastore mirror: association tables are a wire contract
 

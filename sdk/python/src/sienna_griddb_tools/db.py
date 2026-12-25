@@ -41,7 +41,23 @@ def open_database(path):
         raise GridDBToolsError(
             f"{path} has user_version {found}; this package writes schema version {expected}"
         )
+    mismatch = application_id_mismatch(conn)
+    if mismatch:
+        conn.close()
+        raise GridDBToolsError(f"{path}: {mismatch}")
     return conn
+
+
+def application_id_mismatch(conn):
+    """Why this package cannot write the database, or "" when it can."""
+    found = conn.execute("PRAGMA application_id").fetchone()[0]
+    expected = load_manifest()["schema_application_id"]
+    if found == expected:
+        return ""
+    return (
+        f"database has application_id {found}; this package writes {expected}: "
+        "build the database again from its document"
+    )
 
 
 def seed_vocabulary(conn):

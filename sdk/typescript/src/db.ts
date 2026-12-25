@@ -44,7 +44,23 @@ export function openDatabase(path: string): Connection {
       `${path} has user_version ${found}; this package writes schema version ${expected}`,
     );
   }
+  const mismatch = applicationIdMismatch(db);
+  if (mismatch) {
+    db.close();
+    throw new GridDBToolsError(`${path}: ${mismatch}`);
+  }
   return db;
+}
+
+/** Why this package cannot write the database, or "" when it can. */
+export function applicationIdMismatch(db: Connection): string {
+  const found = db.pragma("application_id", { simple: true }) as number;
+  const expected = loadManifest().schema_application_id;
+  if (found === expected) return "";
+  return (
+    `database has application_id ${found}; this package writes ${expected}: ` +
+    "build the database again from its document"
+  );
 }
 
 export function seedVocabulary(db: Connection): void {

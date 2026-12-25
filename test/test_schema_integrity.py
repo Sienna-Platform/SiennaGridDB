@@ -749,3 +749,74 @@ def test_user_version_encodes_the_schema_release(fresh_db):
     major, minor, patch = (int(part) for part in re.match(r"v(\d+)\.(\d+)\.(\d+)", tag).groups())
     found = fresh_db.execute("PRAGMA user_version").fetchone()[0]
     assert found == major * 10000 + minor * 100 + patch
+
+
+@pytest.mark.parametrize(
+    "table, column, not_null, default",
+    [
+        ("two_winding_transformers", "admittance_units", 1, "'COMPONENT_BASE'"),
+        ("three_winding_transformers", "admittance_units", 1, "'COMPONENT_BASE'"),
+        ("balancing_topologies", "power_units", 1, None),
+        ("discrete_controlled_ac_branches", "available", 1, "1"),
+    ],
+)
+def test_revision_1_columns(db, table, column, not_null, default):
+    columns = {r[1]: r for r in db.execute(f"PRAGMA table_info({table})")}
+    assert (columns[column][3], columns[column][4]) == (not_null, default)
+
+
+def test_two_winding_transformer_admittance_units(fresh_db):
+    make_entity(fresh_db, 99, "two_winding_transformers", "TwoWindingTransformer")
+    _insert_two_winding(fresh_db, 99)
+    query = "SELECT admittance_units FROM two_winding_transformers"
+    assert fresh_db.execute(query).fetchone() == ("COMPONENT_BASE",)
+    fresh_db.execute("UPDATE two_winding_transformers SET admittance_units = 'NATURAL_UNITS'")
+    assert fresh_db.execute(query).fetchone() == ("NATURAL_UNITS",)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+        fresh_db.execute("UPDATE two_winding_transformers SET admittance_units = 'SIEMENS'")
+
+
+def test_three_winding_transformer_admittance_units(fresh_db):
+    make_entity(fresh_db, 99, "three_winding_transformers", "ThreeWindingTransformer")
+    _insert_three_winding(fresh_db, 99)
+    fresh_db.execute("UPDATE three_winding_transformers SET admittance_units = 'COMPONENT_MVAR'")
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+        fresh_db.execute("UPDATE three_winding_transformers SET admittance_units = 'SIEMENS'")
+
+
+def test_load_zone_power_units(fresh_db):
+    make_entity(fresh_db, 1, "balancing_topologies", "LoadZone")
+    fresh_db.execute(
+        "INSERT INTO balancing_topologies (id, name, power_units) VALUES (1, 'z', 'NATURAL_UNITS')"
+    )
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+        fresh_db.execute("UPDATE balancing_topologies SET power_units = 'MW'")
+
+
+def test_discrete_branch_available(fresh_db):
+    make_entity(fresh_db, 99, "discrete_controlled_ac_branches", "DiscreteControlledACBranch")
+    _insert_discrete_branch(fresh_db, 99)
+    query = "SELECT available FROM discrete_controlled_ac_branches"
+    assert fresh_db.execute(query).fetchone() == (1,)
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+        fresh_db.execute("UPDATE discrete_controlled_ac_branches SET available = 2")
+
+
+def test_system_settings_takes_one_row(fresh_db):
+    fresh_db.execute("INSERT INTO system_settings (id, name, frequency) VALUES (1, 's', 60.0)")
+    for row_id in (1, 2):
+        with pytest.raises(sqlite3.IntegrityError):
+            fresh_db.execute("INSERT INTO system_settings (id) VALUES (?)", (row_id,))
+
+
+def test_system_settings_frequency_is_positive_and_registered(fresh_db):
+    with pytest.raises(sqlite3.IntegrityError, match="CHECK constraint failed"):
+        fresh_db.execute("INSERT INTO system_settings (id, frequency) VALUES (1, 0)")
+    assert fresh_db.execute(
+        "SELECT quantity_kind, unit FROM unit_conventions "
+        "WHERE table_name = 'system_settings' AND column_name = 'frequency'"
+    ).fetchall() == [("Frequency", "Hz")]
+
+
+def test_application_id_names_the_database_revision(fresh_db):
+    assert fresh_db.execute("PRAGMA application_id").fetchone() == (0x53470001,)

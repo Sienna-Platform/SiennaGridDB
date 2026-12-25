@@ -7,6 +7,48 @@ release as MAJOR*10000 + MINOR*100 + PATCH.
 
 ## [Unreleased]
 
+A database of an earlier revision does not have the new table and columns: build it again from
+its document. `PRAGMA user_version` stays 601.
+
+### Schema
+
+- `PRAGMA application_id = 1397161985` names revision 1 of the database form.
+- New table `system_settings`, with at most one row: `name`, `description`, `frequency` (Hz)
+  and `time_series_storage_file`.
+- `two_winding_transformers` and `three_winding_transformers` get `admittance_units`. The unit
+  registry gives the unit of `magnetizing_shunt` for each of its values.
+- `balancing_topologies` gets `power_units`.
+- `discrete_controlled_ac_branches` gets `available`.
+
+### SDKs
+
+- New Rust crate `sdk/rust` (`sienna-griddb-tools`) and program `sienna-griddb`: build a database,
+  read it, load a new version of its document, update one object and delete objects. The same
+  document gives the same database as the Python SDK does. Its `strict` accepts time series,
+  because it never stores their values.
+- Open and insert refuse a database with another `application_id`.
+- The first document that a database stores writes `system_settings`. A later document reports its
+  document fields under `unsupported.document_fields`.
+- A field with no column (`dynamic_injector`) is now in `skipped_fields`.
+- Nothing is dropped without a report, and `strict` fails on each of these:
+  - an unknown document key, in `skipped_fields.document`;
+  - an unknown field of an association row or a time series row, under the name of its section;
+  - an unknown key of a field that is split over columns (`Y`, `capital_costs`, `flow_limits`),
+    as `field.key`;
+  - a `schema_version` other than the schema release, in `unsupported.schema_version`;
+  - a `data_source`, in `unsupported.data_source`.
+- A `-0.0` in a number column is stored as `0.0`.
+
+### Breaking
+
+- `balancing_topologies.power_units` is NOT NULL and has no default. A `LoadZone` without
+  `power_units` now fails, and so does SQL of other programs that does not give the column.
+
+### Insert manifest
+
+- New keys, for programs that read, compare and delete. The present keys keep their meaning.
+- `components.<type>.on_clear` gives the fields to reset when a program clears a reference.
+
 ## [0.6.0] - 2026-12-19
 
 Built from SiennaSchemas v0.6.1. `PRAGMA user_version = 601`. A database built from 0.5.x

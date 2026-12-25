@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 import sienna_griddb_tools as griddb
+from sienna_griddb_tools.encode import encode
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FIXTURES = REPO_ROOT / "test" / "fixtures" / "insert"
@@ -76,6 +77,23 @@ def test_golden_document_matches_expected_outputs(tmp_path, case):
     expected = json.loads((FIXTURES / f"case14_{case}.report.json").read_text("utf-8"))
     assert report.to_dict() == expected
     assert dump(path) == (FIXTURES / f"case14_{case}.dump.json").read_text("utf-8")
+
+
+def test_non_default_column_values_are_stored(conn):
+    doc = golden()
+    components = doc["components"]
+    components["TwoWindingTransformer"][0]["admittance_units"] = "NATURAL_UNITS"
+    components["LoadZone"][0]["power_units"] = "COMPONENT_BASE"
+    components["DiscreteControlledACBranch"][0]["available"] = False
+    griddb.insert_document(conn, doc)
+    for table, column, type_name, value in (
+        ("two_winding_transformers", "admittance_units", "TwoWindingTransformer", "NATURAL_UNITS"),
+        ("balancing_topologies", "power_units", "LoadZone", "COMPONENT_BASE"),
+        ("discrete_controlled_ac_branches", "available", "DiscreteControlledACBranch", 0),
+    ):
+        row_id = components[type_name][0]["id"]
+        query = f"SELECT {column} FROM {table} WHERE id = ?"
+        assert conn.execute(query, (row_id,)).fetchone()[0] == value
 
 
 def test_bus_then_generator(conn):
@@ -506,3 +524,74 @@ def test_a_failed_build_leaves_no_database(tmp_path):
     with pytest.raises(griddb.InsertError):
         main(["build", str(path), str(out), "--strict"])
     assert not out.exists()
+
+
+def test_other_application_id_is_refused(tmp_path):
+    path = str(tmp_path / "t.sqlite")
+    c = griddb.create_database(path)
+    c.execute("PRAGMA application_id = 7")
+    message = "application_id 7.*1397161985.*again from its document"
+    with pytest.raises(griddb.InsertError, match=message):
+        griddb.insert_document(c, {})
+    c.close()
+    with pytest.raises(griddb.GridDBToolsError, match=message):
+        griddb.open_database(path)
+
+
+def settings(conn):
+    return conn.execute(
+        "SELECT name, description, frequency, time_series_storage_file FROM system_settings"
+    ).fetchall()
+
+
+def test_first_document_writes_the_settings_and_a_later_one_reports(conn):
+    first_doc = {"name": "base", "frequency": 60, "time_series_storage_file": "base.h5"}
+    assert griddb.insert_document(conn, first_doc).to_dict()["unsupported"] == {}
+    row = [("base", None, 60.0, "base.h5")]
+    assert settings(conn) == row
+    later = {"name": "portfolio", "description": "", "frequency": 50}
+    with pytest.raises(griddb.InsertError, match="document_fields"):
+        griddb.insert_document(conn, later, strict=True)
+    assert griddb.insert_document(conn, later).to_dict()["unsupported"] == {"document_fields": 2}
+    assert settings(conn) == row
+
+
+def test_a_bad_document_field_fails(conn):
+    with pytest.raises(griddb.InsertError, match="system_settings"):
+        griddb.insert_document(conn, {"frequency": 0})
+    assert settings(conn) == []
+
+
+def test_skipped_field_with_a_value_is_reported(conn):
+    bus = lone_bus(golden())
+    generator = first(golden(), "ThermalStandard")
+    generator.update(bus=bus["id"], dynamic_injector=5)
+    doc = {"components": {"ACBus": [bus], "ThermalStandard": [generator]}}
+    with pytest.raises(griddb.InsertError, match="dynamic_injector"):
+        griddb.insert_document(conn, doc, strict=True)
+    report = griddb.insert_document(conn, doc).to_dict()
+    assert report["skipped_fields"] == {"ThermalStandard": {"dynamic_injector": 1}}
+
+
+DROPPED = json.loads((REPO_ROOT / "test" / "dropped_fields_vectors.json").read_text("utf-8"))
+
+
+def test_each_dropped_value_is_in_the_report(tmp_path):
+    conn = griddb.create_database(tmp_path / "t.sqlite")
+    report = griddb.insert_document(conn, DROPPED["document"])
+    assert json.loads(report.to_json()) == DROPPED["report"]
+    for query in DROPPED["positive_zero"]:
+        assert str(conn.execute(query).fetchone()[0]) == "0.0", query
+
+
+def test_strict_refuses_a_dropped_value(tmp_path):
+    conn = griddb.create_database(tmp_path / "t.sqlite")
+    for doc in [DROPPED["document"], *DROPPED["strict_refuses"]]:
+        with pytest.raises(griddb.InsertError):
+            griddb.insert_document(conn, doc, strict=True)
+    assert count(conn, "entities") == 0
+
+
+def test_a_negative_zero_is_stored_as_zero():
+    # Newer SQLite builds keep the sign, so check the parameter and not the column.
+    assert str(encode("real", -0.0)) == "0.0"

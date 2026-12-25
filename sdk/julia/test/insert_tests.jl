@@ -432,12 +432,7 @@ if HAS_GOLDEN
                 bus = lone_bus(golden())
                 bus["base_voltage"] = nothing
                 insert_component!(db, "ACBus", bus)
-                row = first(
-                    DBInterface.execute(
-                        db,
-                        "SELECT base_voltage FROM ac_buses",
-                    ),
-                )
+                row = first(DBInterface.execute(db, "SELECT base_voltage FROM ac_buses"))
                 @test ismissing(row[1])
             end
         end
@@ -498,6 +493,107 @@ end
             )
             report = insert_component!(db, "Area", area(902, "c", nothing))
             @test isempty(report.skipped_fields)
+        end
+    end
+end
+
+@testset "another application_id is refused" begin
+    mktempdir() do dir
+        path = joinpath(dir, "t.sqlite")
+        db = create_database(path)
+        DBInterface.execute(db, "PRAGMA application_id = 7")
+        message = r"application_id 7.*1397161985.*again from its document"
+        @test_throws message insert_document!(db, Dict{String, Any}())
+        close(db)
+        @test_throws message open_database(path)
+    end
+end
+
+settings_rows(db) = [
+    Tuple(row) for row in DBInterface.execute(
+        db,
+        "SELECT name, description, frequency, time_series_storage_file FROM system_settings",
+    )
+]
+
+@testset "the first document writes the settings and a later one reports" begin
+    mktempdir() do dir
+        fresh(dir) do db
+            bad = Dict{String, Any}("frequency" => 0)
+            @test_throws r"system_settings" insert_document!(db, bad)
+            @test isempty(settings_rows(db))
+            first_doc = Dict{String, Any}(
+                "name" => "base",
+                "frequency" => 60,
+                "time_series_storage_file" => "base.h5",
+            )
+            @test isempty(insert_document!(db, first_doc).unsupported)
+            row = [("base", missing, 60.0, "base.h5")]
+            @test isequal(settings_rows(db), row)
+            later = Dict{String, Any}(
+                "name" => "portfolio",
+                "description" => "",
+                "frequency" => 50,
+            )
+            @test_throws r"document_fields" insert_document!(db, later; strict=true)
+            @test insert_document!(db, later).unsupported == Dict("document_fields" => 2)
+            @test isequal(settings_rows(db), row)
+        end
+    end
+end
+
+if HAS_GOLDEN
+    @testset "a skipped field with a value is reported" begin
+        mktempdir() do dir
+            fresh(dir) do db
+                bus = lone_bus(golden())
+                generator = first_of(golden(), "ThermalStandard")
+                generator["bus"] = bus["id"]
+                generator["dynamic_injector"] = 5
+                doc = Dict{String, Any}(
+                    "components" => Dict{String, Any}(
+                        "ACBus" => Any[bus],
+                        "ThermalStandard" => Any[generator],
+                    ),
+                )
+                @test_throws r"dynamic_injector" insert_document!(db, doc; strict=true)
+                report = insert_document!(db, doc)
+                @test report.skipped_fields ==
+                      Dict("ThermalStandard" => Dict("dynamic_injector" => 1))
+            end
+        end
+    end
+end
+
+const DROPPED = JSON.parsefile(
+    joinpath(@__DIR__, "..", "..", "..", "test", "dropped_fields_vectors.json");
+    dicttype=Dict{String, Any},
+)
+
+@testset "each dropped value is in the report" begin
+    mktempdir() do dir
+        fresh(dir) do db
+            report = insert_document!(db, DROPPED["document"])
+            expected = DROPPED["report"]
+            @test report.inserted == expected["inserted"]
+            @test report.skipped_fields == expected["skipped_fields"]
+            @test report.unsupported == expected["unsupported"]
+            for query in DROPPED["positive_zero"]
+                value = only([r[1] for r in DBInterface.execute(db, query)])
+                @test value === 0.0
+            end
+        end
+    end
+end
+
+@testset "strict refuses a dropped value" begin
+    mktempdir() do dir
+        fresh(dir) do db
+            for doc in [DROPPED["document"]; DROPPED["strict_refuses"]]
+                @test_throws InsertError insert_document!(db, doc; strict=true)
+            end
+            rows = DBInterface.execute(db, "SELECT count(*) FROM entities")
+            @test only([r[1] for r in rows]) == 0
         end
     end
 end

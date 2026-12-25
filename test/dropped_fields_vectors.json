@@ -1,0 +1,180 @@
+{
+ "description": "Each SDK gives `report` for `document`, and a strict insert of `document` or of each `strict_refuses` document fails. `positive_zero` queries read a -0.0 of the document, which the database holds as 0.0.",
+ "document": {
+  "schema_version": "0.6.0",
+  "data_source": "a survey",
+  "typo_key": 1,
+  "null_key": null,
+  "components": {
+   "Area": [
+    {
+     "id": 1,
+     "name": "north",
+     "base_power": 100.0,
+     "power_units": "NATURAL_UNITS"
+    },
+    {
+     "id": 2,
+     "name": "south",
+     "base_power": 100.0,
+     "power_units": "NATURAL_UNITS"
+    }
+   ],
+   "ACBus": [
+    {
+     "id": 3,
+     "name": "bus",
+     "number": 1,
+     "bustype": "PV",
+     "base_voltage": 230.0,
+     "available": true,
+     "voltage_limits": {
+      "min": 0.9,
+      "max": 1.1
+     }
+    }
+   ],
+   "FixedAdmittance": [
+    {
+     "id": 4,
+     "name": "shunt",
+     "available": true,
+     "bus": 3,
+     "admittance_units": "NATURAL_UNITS",
+     "base_power": 100.0,
+     "Y": {
+      "real": -0.0,
+      "imag": 1.0,
+      "extra": 3,
+      "none": null
+     }
+    },
+    {
+     "id": 7,
+     "name": "scalar",
+     "available": true,
+     "bus": 3,
+     "admittance_units": "NATURAL_UNITS",
+     "base_power": 100.0,
+     "Y": 5
+    }
+   ],
+   "AreaInterchange": [
+    {
+     "id": 5,
+     "name": "tie",
+     "available": true,
+     "scheduled_transfer": -0.0,
+     "from_area": 1,
+     "to_area": 2,
+     "base_power": 100.0,
+     "power_units": "NATURAL_UNITS",
+     "flow_limits": {
+      "from_to": 1.0,
+      "to_from": 1.0,
+      "extra": 2
+     }
+    }
+   ]
+  },
+  "supplemental_attributes": [
+   {
+    "id": 6,
+    "geo_json": {
+     "type": "Point",
+     "coordinates": [
+      0,
+      1
+     ]
+    }
+   }
+  ],
+  "supplemental_attribute_associations": [
+   {
+    "component_id": 1,
+    "component_type": "Area",
+    "attribute_id": 6,
+    "attribute_type": "GeographicInfo",
+    "note": "x",
+    "empty": null
+   }
+  ],
+  "time_series_associations": [
+   {
+    "association_id": 1,
+    "owner_id": 1,
+    "owner_type": "Area",
+    "owner_category": "Component",
+    "time_series_type": "SingleTimeSeries",
+    "name": "load",
+    "features": {
+     "scale": -0.0
+    },
+    "uri": "ab",
+    "data_hash": "abababababababababababababababababababababababababababababababab",
+    "element_shape": [],
+    "array_shape": [
+     24
+    ],
+    "initial_timestamp": "2019-01-01T00:00:00.000",
+    "resolution": "PT1H",
+    "length": 24,
+    "unit_system": "COMPONENT_BASE",
+    "quantity_kind": "active_power",
+    "per_unit_of": "base_power",
+    "time_reference": "zoneless",
+    "typo": 1
+   }
+  ]
+ },
+ "report": {
+  "inserted": {
+   "ACBus": 1,
+   "Area": 2,
+   "AreaInterchange": 1,
+   "FixedAdmittance": 2,
+   "supplemental_attributes": 1,
+   "supplemental_attribute_associations": 1,
+   "time_series_associations": 1
+  },
+  "skipped_fields": {
+   "AreaInterchange": {
+    "flow_limits.extra": 1
+   },
+   "FixedAdmittance": {
+    "Y": 1,
+    "Y.extra": 1
+   },
+   "document": {
+    "typo_key": 1
+   },
+   "supplemental_attribute_associations": {
+    "note": 1
+   },
+   "time_series_associations": {
+    "typo": 1
+   }
+  },
+  "unsupported": {
+   "data_source": 1,
+   "schema_version": 1,
+   "time_series_values": 1
+  }
+ },
+ "strict_refuses": [
+  {
+   "typo_key": 1
+  },
+  {
+   "schema_version": "0.6.0"
+  },
+  {
+   "data_source": "a survey"
+  }
+ ],
+ "positive_zero": [
+  "SELECT y_g FROM fixed_admittance WHERE id = 4",
+  "SELECT scheduled_transfer FROM transmission_interchanges",
+  "SELECT value_float FROM feature_sets"
+ ]
+}

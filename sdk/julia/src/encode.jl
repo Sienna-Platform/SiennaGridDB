@@ -134,6 +134,9 @@ function es_number(x::Float64)
     return "$sign$(digits[1]).$(digits[2:end])e$mark$(abs(e))"
 end
 
+# Adding 0.0 turns -0.0 into 0.0: SQLite versions disagree on whether they keep the sign.
+unsigned_zero(v::Float64) = v + 0.0
+
 """
 What the int encoder accepts: an integer or integral float, not a `Bool`, in Int64.
 """
@@ -151,7 +154,7 @@ function encode(::RealEncoding, v::Real)
     if !isfinite(v)
         throw(EncodeError("expected a finite number, got $(repr(v))"))
     end
-    return Float64(v)
+    return unsigned_zero(Float64(v))
 end
 encode(::RealEncoding, v::Bool) = throw(EncodeError("expected a number, got $(repr(v))"))
 encode(::RealEncoding, v) = throw(EncodeError("expected a number, got $(repr(v))"))

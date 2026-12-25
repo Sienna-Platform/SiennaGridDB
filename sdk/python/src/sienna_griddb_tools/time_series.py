@@ -20,7 +20,7 @@ def feature_rows(features_hash, features):
         elif isinstance(value, int):
             rows.append((features_hash, key, "int", value, None, None, None))
         elif isinstance(value, float):
-            rows.append((features_hash, key, "float", None, value, None, None))
+            rows.append((features_hash, key, "float", None, value + 0.0, None, None))
         else:
             rows.append((features_hash, key, "str", None, None, None, value))
     return rows

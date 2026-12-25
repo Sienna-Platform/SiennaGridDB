@@ -5,7 +5,7 @@ import os
 import sqlite3
 from contextlib import contextmanager
 
-from .db import seed_vocabulary
+from .db import application_id_mismatch, seed_vocabulary
 from .encode import EncodeError, canonical_json, encode, is_int, value_at
 from .errors import InsertError, describe
 from .manifest import load_manifest
@@ -64,6 +64,9 @@ def _require_schema_version(conn):
     expected = load_manifest()["schema_user_version"]
     if found != expected:
         raise InsertError(f"database has user_version {found}; this package writes {expected}")
+    mismatch = application_id_mismatch(conn)
+    if mismatch:
+        raise InsertError(mismatch)
 
 
 def _require_foreign_keys(conn):
@@ -95,7 +98,7 @@ def _components(doc):
 
 def _execute(conn, sql, params, what):
     try:
-        conn.execute(sql, params)
+        return conn.execute(sql, params)
     except sqlite3.Error as exc:
         raise InsertError(f"{what}: {exc}") from exc
 
@@ -118,6 +121,12 @@ def _skip(report, strict, type_name, field_name, what):
     if strict:
         raise InsertError(f"{what}: field {field_name!r} has no column in GridDB")
     report.add_skipped(type_name, field_name)
+
+
+def _skip_unknown(report, strict, type_name, obj, known, what, prefix=""):
+    """Reports each value of obj that no column takes."""
+    for key in sorted(k for k in obj if k not in known and obj[k] is not None):
+        _skip(report, strict, type_name, prefix + key, what)
 
 
 def _unsupported(report, strict, key, n, reason):
@@ -159,9 +168,13 @@ def _write_row(conn, plan, obj, report, strict):
             ],
             what,
         )
-    unknown = [k for k in obj if k not in plan["known_fields"] and obj[k] is not None]
-    for key in sorted(unknown):
-        _skip(report, strict, plan["type_name"], key, what)
+    _skip_unknown(report, strict, plan["type_name"], obj, plan["known_fields"], what)
+    for field, known in sorted(plan["parts"].items()):
+        value = obj.get(field)
+        if isinstance(value, dict):
+            _skip_unknown(report, strict, plan["type_name"], value, known, what, f"{field}.")
+        elif value is not None:
+            _skip(report, strict, plan["type_name"], field, what)
     report.add_inserted(plan["type_name"])
 
 
@@ -212,6 +225,20 @@ def insert_component(conn, type_name, obj, *, strict=False):
 
 def insert_model(conn, model, *, strict=False):
     return insert_component(conn, type(model).__name__, model, strict=strict)
+
+
+def _write_settings(conn, doc, report, strict):
+    """The first document stored in a database writes system_settings; a later one
+    changes nothing and reports the document fields that it holds."""
+    manifest = load_manifest()
+    plan = manifest["settings"]
+    what = "system_settings"
+    params = _params(plan["bindings"], doc, what)
+    written = _execute(conn, plan["row_sql"], params, what).rowcount
+    dropped = sum(doc.get(f) not in (None, "") for f in manifest["document_fields"])
+    if not written and dropped:
+        reason = "the database keeps the document fields of its first document"
+        _unsupported(report, strict, "document_fields", dropped, reason)
 
 
 def _attribute_types(doc):
@@ -326,10 +353,16 @@ def _insert_document(conn, doc, strict, time_series):
         else:
             unsupported_ids.update(ids)
     plans.sort(key=lambda p: (p[0]["rank"], p[0]["type_name"]))
+    _skip_unknown(report, strict, "document", doc, manifest["document_keys"], "the document")
+    release = manifest["document_skeleton"]["schema_version"]
+    if doc.get("schema_version") not in (None, release):
+        reason = f"the document is not of schema release {release}"
+        _unsupported(report, strict, "schema_version", 1, reason)
     for section, reason in sorted(manifest["unsupported_sections"].items()):
         n = _section_size(doc.get(section))
         if n > 0:
             _unsupported(report, strict, section, n, reason)
+    _write_settings(conn, doc, report, strict)
 
     attr_types = _attribute_types(doc)
     attrs = _section_rows(doc, "supplemental_attributes")
@@ -395,8 +428,12 @@ def _insert_document(conn, doc, strict, time_series):
                 continue
             what = f"{name} row {row}"
             _execute(conn, section["row_sql"], _params(section["bindings"], row, what), what)
+            _skip_unknown(report, strict, name, row, section["known_fields"], what)
             report.add_inserted(name)
     if series:
+        for row in series:
+            what = f"time series association id={row.get('association_id')}"
+            _skip_unknown(report, strict, ts["section"], row, ts["known_fields"], what)
         sidecar = None if time_series is None else str(time_series)
         store_id = conn.execute(ts["store_sql"], [offset, sidecar]).lastrowid
         insert_associations(conn, ts, series, report)

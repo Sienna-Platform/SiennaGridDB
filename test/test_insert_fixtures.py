@@ -7,6 +7,7 @@ by test/prepare_fixtures.py; nothing under fixtures/ is checked in.
 import importlib.util
 import json
 import sqlite3
+import subprocess
 import sys
 
 import pytest
@@ -112,3 +113,21 @@ def test_dump_keeps_entity_ids_and_drops_surrogate_ids(tmp_path):
     assert "id" not in out["attributes"]["columns"]
     assert "id" in out["balancing_topologies"]["columns"]
     assert "unit_conventions" not in out
+
+
+def test_parity_compares_the_dump_text(tmp_path):
+    db = tmp_path / "t.sqlite"
+    conn = sqlite3.connect(db)
+    conn.executescript("CREATE TABLE t (x REAL); INSERT INTO t VALUES (0.0);")
+    conn.close()
+    report = tmp_path / "report.json"
+    report.write_text("{}")
+    expected = tmp_path / "dump.json"
+    # -0.0 == 0.0 as numbers, but the two databases are not the same.
+    expected.write_text(dump(db).replace("0.0", "-0.0"))
+    args = [sys.executable, str(SCRIPTS_DIR / "check_insert_parity.py"), "--db", str(db)]
+    args += ["--report", str(report), "--expected-dump", str(expected)]
+    args += ["--expected-report", str(report)]
+    result = subprocess.run(args, capture_output=True, text=True, check=False)
+    assert result.returncode == 1, result.stdout
+    assert "table t" in result.stderr

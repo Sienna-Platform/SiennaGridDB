@@ -370,6 +370,7 @@
       "columns": {
         "id": {},
         "name": {},
+        "available": {"default": 1},
         "arc": {"column": "arc_id", "references": "arcs (id) ON DELETE CASCADE"},
         "r": {"checks": ["r >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
         "x": {"checks": ["x >= 0"], "unit_base": {"base_power_ref": "base_power", "base_voltage_ref": "arc_id->arcs.from_id->ac_buses.base_voltage"}},
@@ -382,8 +383,7 @@
         "branch_status": {},
         "normal_branch_status": {},
         "operational_flow_limit": {}
-      },
-      "skip": ["available"]
+      }
     },
     "transformer_circuits": {
       "arc_domain": "AC",
@@ -436,9 +436,9 @@
         "name": {},
         "circuit": {"references": "transformer_circuits (id) ON DELETE CASCADE"},
         "magnetizing_shunt": {"hand_units": true},
+        "admittance_units": {},
         "shunt_location": {}
       },
-      "skip": ["admittance_units"],
       "indexes": ["CREATE UNIQUE INDEX idx_two_winding_transformers_circuit ON two_winding_transformers (circuit)"]
     },
     "three_winding_transformers": {
@@ -467,9 +467,9 @@
         "base_power_23": {"checks": ["base_power_23 > 0"]},
         "base_power_31": {"checks": ["base_power_31 > 0"]},
         "magnetizing_shunt": {"hand_units": true},
+        "admittance_units": {},
         "shunt_location": {}
       },
-      "skip": ["admittance_units"],
       "constraints": ["CHECK (primary_circuit <> secondary_circuit AND primary_circuit <> tertiary_circuit AND secondary_circuit <> tertiary_circuit)", "CHECK ((r_12 IS NULL) + (x_12 IS NULL) + (r_23 IS NULL) + (x_23 IS NULL) + (r_31 IS NULL) + (x_31 IS NULL) + (base_power_12 IS NULL) + (base_power_23 IS NULL) + (base_power_31 IS NULL) IN (0, 9))"],
       "indexes": ["CREATE UNIQUE INDEX idx_three_winding_transformers_primary_circuit ON three_winding_transformers (primary_circuit)", "CREATE UNIQUE INDEX idx_three_winding_transformers_secondary_circuit ON three_winding_transformers (secondary_circuit)", "CREATE UNIQUE INDEX idx_three_winding_transformers_tertiary_circuit ON three_winding_transformers (tertiary_circuit)", "CREATE INDEX idx_three_winding_transformers_star_bus ON three_winding_transformers (star_bus)"]
     },
@@ -685,10 +685,10 @@
       "columns": {
         "id": {},
         "name": {},
+        "power_units": {},
         "description": {"sql": "TEXT NULL"}
       },
-      "attribute_channel": ["peak_active_power", "peak_reactive_power", "base_power"],
-      "skip": ["power_units"]
+      "attribute_channel": ["peak_active_power", "peak_reactive_power", "base_power"]
     },
     "ac_buses": {
       "comment": [

@@ -8,7 +8,7 @@ export function featureRows(hash: string, features: JsonObject): SqlValue[][] {
     const kind = featureKind(features, key);
     if (kind === "bool") return [hash, key, kind, null, null, value ? 1 : 0, null];
     if (kind === "int") return [hash, key, kind, BigInt(value as number), null, null, null];
-    if (kind === "float") return [hash, key, kind, null, value as number, null, null];
+    if (kind === "float") return [hash, key, kind, null, (value as number) + 0, null, null];
     return [hash, key, kind, null, null, null, value as string];
   });
 }

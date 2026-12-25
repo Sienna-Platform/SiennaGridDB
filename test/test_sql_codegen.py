@@ -494,19 +494,24 @@ def test_transformer_circuits_columns_and_units(fresh_db):
 def test_transformer_tables_magnetizing_shunt_units(fresh_db):
     """magnetizing_shunt is a complex-admittance JSON column on both transformer
     tables; its real (conductance) and imag (susceptance) parts are registered
-    as dotted JSON-path conventions, pu-only (the operation_cost.* idiom)."""
+    as dotted JSON-path conventions, one arm per admittance_units value."""
     for table in ("two_winding_transformers", "three_winding_transformers"):
         cols = {
             row[1]: row[2] for row in fresh_db.execute(f"PRAGMA table_info({table})")
         }
         assert cols["magnetizing_shunt"] == "TEXT"
         registered = fresh_db.execute(
-            "SELECT column_name, quantity_kind, unit FROM unit_conventions "
+            "SELECT column_name, discriminator_value, quantity_kind, unit FROM unit_conventions "
             "WHERE table_name = ? AND column_name LIKE 'magnetizing_shunt%' "
-            "ORDER BY column_name",
+            "AND discriminator_column = 'admittance_units' "
+            "ORDER BY column_name, discriminator_value",
             (table,),
         ).fetchall()
         assert registered == [
-            ("magnetizing_shunt.imag", "Susceptance", "pu"),
-            ("magnetizing_shunt.real", "Conductance", "pu"),
+            ("magnetizing_shunt.imag", "COMPONENT_BASE", "Susceptance", "pu"),
+            ("magnetizing_shunt.imag", "COMPONENT_MVAR", "ReactivePower", "MVAr"),
+            ("magnetizing_shunt.imag", "NATURAL_UNITS", "Susceptance", "S"),
+            ("magnetizing_shunt.real", "COMPONENT_BASE", "Conductance", "pu"),
+            ("magnetizing_shunt.real", "COMPONENT_MVAR", "ActivePower", "MW"),
+            ("magnetizing_shunt.real", "NATURAL_UNITS", "Conductance", "S"),
         ]

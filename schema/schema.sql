@@ -1,6 +1,7 @@
 -- Requires SQLite >= 3.45. Test-only: drops every table below, so never run
 -- against a live dataset.
 PRAGMA user_version = 601; -- .schema-version as MAJOR*10000 + MINOR*100 + PATCH
+PRAGMA application_id = 1397161985; -- 0x53470001: "SG" and the revision of the database form
 
 DROP TABLE IF EXISTS prime_mover_types;
 
@@ -49,6 +50,8 @@ DROP TABLE IF EXISTS unit_basis_rules;
 DROP TABLE IF EXISTS quantity_kinds;
 
 DROP TABLE IF EXISTS unit_management_metadata;
+
+DROP TABLE IF EXISTS system_settings;
 
 -- PER-CONNECTION, AND NOT PERSISTED IN THE FILE. SQLite defaults this OFF on
 -- every new connection, so this line governs the build only: it does not travel
@@ -420,6 +423,15 @@ CREATE TABLE trading_hub_associations (
     UNIQUE (trading_hub_id, entity_id)
 ) strict;
 CREATE INDEX idx_trading_hub_associations_entity ON trading_hub_associations (entity_id);
+
+-- The document fields that belong to the whole system, not to one object.
+CREATE TABLE system_settings (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    name TEXT,
+    description TEXT,
+    frequency REAL CHECK (frequency > 0),
+    time_series_storage_file TEXT
+) STRICT;
 
 -- Registry metadata, not runtime data; sealed and trigger-protected.
 CREATE TABLE unit_management_metadata (
@@ -838,11 +850,11 @@ CREATE TABLE transmission_interfaces (
 -- natural-units option in PSY, unlike transmission_lines. rating, rating_b and
 -- rating_c follow power_units, like transmission_lines.continuous_rating.
 -- Components: DiscreteControlledACBranch
--- Not stored: available
 DROP TABLE IF EXISTS discrete_controlled_ac_branches;
 CREATE TABLE discrete_controlled_ac_branches (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
+    available INTEGER NOT NULL DEFAULT 1 CHECK (available IN (0, 1)),
     arc_id INTEGER NOT NULL REFERENCES arcs (id) ON DELETE CASCADE,
     r REAL NOT NULL CHECK (r >= 0),
     x REAL NOT NULL CHECK (x >= 0),
@@ -926,13 +938,13 @@ CREATE INDEX idx_transformer_circuits_regulated_bus ON transformer_circuits (reg
 -- A circuit is owned by exactly one transformer slot, so the circuit indexes are UNIQUE.
 -- Sharing one circuit between a two- and a three-winding transformer is not trigger-enforced.
 -- Components: TwoWindingTransformer
--- Not stored: admittance_units
 DROP TABLE IF EXISTS two_winding_transformers;
 CREATE TABLE two_winding_transformers (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
     circuit INTEGER NOT NULL REFERENCES transformer_circuits (id) ON DELETE CASCADE,
     magnetizing_shunt TEXT NOT NULL DEFAULT '{"imag":0,"real":0}' CHECK (json_valid(magnetizing_shunt)),
+    admittance_units TEXT NOT NULL DEFAULT 'COMPONENT_BASE' CHECK (admittance_units IN ('NATURAL_UNITS', 'COMPONENT_MVAR', 'COMPONENT_BASE')),
     shunt_location TEXT NOT NULL DEFAULT 'PRIMARY' CHECK (shunt_location IN ('PRIMARY', 'SECONDARY', 'SPLIT'))
 ) STRICT;
 CREATE UNIQUE INDEX idx_two_winding_transformers_circuit ON two_winding_transformers (circuit);
@@ -942,7 +954,6 @@ CREATE UNIQUE INDEX idx_two_winding_transformers_circuit ON two_winding_transfor
 -- fields are all-or-none (table CHECK); star-leg impedances derived from them
 -- live on the circuits and are not synced back.
 -- Components: ThreeWindingTransformer
--- Not stored: admittance_units
 DROP TABLE IF EXISTS three_winding_transformers;
 CREATE TABLE three_winding_transformers (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
@@ -962,6 +973,7 @@ CREATE TABLE three_winding_transformers (
     base_power_23 REAL NULL CHECK (base_power_23 > 0),
     base_power_31 REAL NULL CHECK (base_power_31 > 0),
     magnetizing_shunt TEXT NOT NULL DEFAULT '{"imag":0,"real":0}' CHECK (json_valid(magnetizing_shunt)),
+    admittance_units TEXT NOT NULL DEFAULT 'COMPONENT_BASE' CHECK (admittance_units IN ('NATURAL_UNITS', 'COMPONENT_MVAR', 'COMPONENT_BASE')),
     shunt_location TEXT NOT NULL DEFAULT 'PRIMARY' CHECK (shunt_location IN ('PRIMARY', 'STAR')),
     CHECK (primary_circuit <> secondary_circuit AND primary_circuit <> tertiary_circuit AND secondary_circuit <> tertiary_circuit),
     CHECK ((r_12 IS NULL) + (x_12 IS NULL) + (r_23 IS NULL) + (x_23 IS NULL) + (r_31 IS NULL) + (x_31 IS NULL) + (base_power_12 IS NULL) + (base_power_23 IS NULL) + (base_power_31 IS NULL) IN (0, 9))
@@ -1180,11 +1192,11 @@ CREATE INDEX idx_facts_control_devices_remote_regulated_bus ON facts_control_dev
 -- in ac_buses and DC buses are in dc_buses.
 -- Components: LoadZone
 -- Attributes: peak_active_power, peak_reactive_power, base_power
--- Not stored: power_units
 DROP TABLE IF EXISTS balancing_topologies;
 CREATE TABLE balancing_topologies (
     id INTEGER PRIMARY KEY REFERENCES entities (id) ON DELETE CASCADE,
     name TEXT NOT NULL UNIQUE,
+    power_units TEXT NOT NULL CHECK (power_units IN ('COMPONENT_BASE', 'NATURAL_UNITS')),
     description TEXT NULL
 ) STRICT;
 

@@ -2,7 +2,7 @@ import Database from "better-sqlite3";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import type { Connection } from "./db.js";
-import { seedVocabulary } from "./db.js";
+import { applicationIdMismatch, seedVocabulary } from "./db.js";
 import { canonicalJson, encode, isInt, isNull, isObject, parseJson, valueAt, type SqlValue } from "./encode.js";
 import {
   EncodeError,
@@ -54,6 +54,8 @@ function requireSchemaVersion(db: Connection): void {
   if (found !== expected) {
     throw new InsertError(`database has user_version ${found}; this package writes ${expected}`);
   }
+  const mismatch = applicationIdMismatch(db);
+  if (mismatch) throw new InsertError(mismatch);
 }
 
 function withSavepoint<T>(db: Connection, f: () => T): T {
@@ -124,9 +126,9 @@ function prepared(db: Connection, sql: string): Database.Statement {
   return stmt;
 }
 
-function run(db: Connection, sql: string, params: SqlValue[], what: string): void {
+function run(db: Connection, sql: string, params: SqlValue[], what: string): Database.RunResult {
   try {
-    prepared(db, sql).run(...params);
+    return prepared(db, sql).run(...params);
   } catch (err) {
     throw wrap(err, what);
   }
@@ -147,9 +149,39 @@ function skip(report: InsertReport, strict: boolean, typeName: string, field: st
   report.addSkipped(typeName, field);
 }
 
+// Reports each value of obj that no column takes.
+function skipUnknown(
+  report: InsertReport,
+  strict: boolean,
+  typeName: string,
+  obj: JsonObject,
+  known: Set<string>,
+  what: string,
+  prefix = "",
+) {
+  const unknown = Object.keys(obj).filter((k) => !known.has(k) && !isNull(obj[k]));
+  for (const key of unknown.sort()) skip(report, strict, typeName, prefix + key, what);
+}
+
+const fieldNames = (bindings: Binding[]) => new Set(bindings.map((b) => b.path));
+
 function unsupported(report: InsertReport, strict: boolean, key: string, n: number, reason: string) {
   if (strict) throw new InsertError(`${key} (${n} rows): ${reason}`);
   report.addUnsupported(key, n);
+}
+
+// The first document stored in a database writes system_settings; a later one changes
+// nothing and reports the document fields that it holds.
+function writeSettings(db: Connection, doc: JsonObject, report: InsertReport, strict: boolean) {
+  const m = loadManifest();
+  const what = "system_settings";
+  const values = params(m.settings.bindings, doc, what);
+  const written = run(db, m.settings.row_sql, values, what).changes;
+  const dropped = m.document_fields.filter((f) => !isNull(doc[f]) && doc[f] !== "").length;
+  if (written === 0 && dropped > 0) {
+    const reason = "the database keeps the document fields of its first document";
+    unsupported(report, strict, "document_fields", dropped, reason);
+  }
 }
 
 function writeRow(
@@ -177,8 +209,15 @@ function writeRow(
       what,
     );
   }
-  const unknown = Object.keys(obj).filter((k) => !plan.knownFields.has(k) && !isNull(obj[k]));
-  for (const key of unknown.sort()) skip(report, strict, plan.typeName, key, what);
+  skipUnknown(report, strict, plan.typeName, obj, plan.knownFields, what);
+  for (const field of [...plan.parts.keys()].sort()) {
+    const value = obj[field];
+    if (isObject(value)) {
+      skipUnknown(report, strict, plan.typeName, value, plan.parts.get(field)!, what, `${field}.`);
+    } else if (!isNull(value)) {
+      skip(report, strict, plan.typeName, field, what);
+    }
+  }
   report.addInserted(plan.typeName);
 }
 
@@ -386,10 +425,16 @@ function insertDocumentRows(db: Connection, doc: JsonObject, opts: InsertOptions
     else for (const id of ids) unsupportedIds.add(id);
   }
   plans.sort((a, b) => a[0].rank - b[0].rank || (a[0].typeName < b[0].typeName ? -1 : 1));
+  skipUnknown(report, strict, "document", doc, new Set(m.document_keys), "the document");
+  const release = m.document_skeleton.schema_version;
+  if (!isNull(doc.schema_version) && doc.schema_version !== release) {
+    unsupported(report, strict, "schema_version", 1, `the document is not of schema release ${release}`);
+  }
   for (const section of Object.keys(m.unsupported_sections).sort()) {
     const n = sectionSize(doc[section]);
     if (n > 0) unsupported(report, strict, section, n, m.unsupported_sections[section]);
   }
+  writeSettings(db, doc, report, strict);
   const attrTypes = new Map<number, string>();
   for (const a of sectionRows(doc, "supplemental_attribute_associations")) {
     attrTypes.set(requiredId(a, "attribute_id", "supplemental_attribute_associations row"), a.attribute_type as string);
@@ -449,6 +494,7 @@ function insertDocumentRows(db: Connection, doc: JsonObject, opts: InsertOptions
       report.addInserted(table);
     }
     for (const section of m.associations) {
+      const known = fieldNames(section.bindings);
       for (const row of sectionRows(doc, section.section)) {
         // A row naming a component that has no table is not written either.
         if (namesUnsupported(row, section.references, unsupportedIds)) {
@@ -457,6 +503,7 @@ function insertDocumentRows(db: Connection, doc: JsonObject, opts: InsertOptions
         }
         const what = `${section.section} row ${JSON.stringify(row)}`;
         run(db, section.row_sql, params(section.bindings, row, what), what);
+        skipUnknown(report, strict, section.section, row, known, what);
         report.addInserted(section.section);
       }
     }
@@ -465,6 +512,11 @@ function insertDocumentRows(db: Connection, doc: JsonObject, opts: InsertOptions
       const sidecar = opts.timeSeries ?? null;
       const storeId = BigInt(prepared(db, ts.store_sql).run(BigInt(offset), sidecar).lastInsertRowid);
       insertAssociations(db, ts, series, report);
+      const known = fieldNames(ts.bindings);
+      for (const row of series) {
+        const what = `time series association id=${String(row.association_id)}`;
+        skipUnknown(report, strict, ts.section, row, known, what);
+      }
       const ids = JSON.stringify(series.map((r) => r.association_id));
       prepared(db, ts.store_rows_sql).run(storeId, ids);
     }
